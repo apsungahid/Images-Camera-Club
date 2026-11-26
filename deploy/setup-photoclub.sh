@@ -15,6 +15,8 @@ PORT=3001
 
 say() { printf '\n==> %s\n' "$*"; }
 [ "$(id -u)" -eq 0 ] || { echo "Please run as root (sudo bash $0 $SITE_URL)"; exit 1; }
+# Commands below run as photoclub, which cannot read root's home folder.
+cd /tmp
 
 # Refuse to continue if something else already uses our port.
 if ss -ltn "sport = :$PORT" | grep -q LISTEN && ! systemctl is-active --quiet photoclub; then
