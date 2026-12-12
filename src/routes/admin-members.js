@@ -3,6 +3,7 @@ const { z } = require('zod');
 const { requireAdmin } = require('../lib/security');
 const { createAccessCode } = require('../lib/codes');
 const { nowLocal } = require('../lib/format');
+const profile = require('../lib/member-profile');
 
 const FIRST_YEAR = 1950;
 const thisYear = () => Number(nowLocal().slice(0, 4));
@@ -29,7 +30,8 @@ module.exports = function adminMemberRoutes({ db }) {
 
   const id = (req) => Number(req.params.id);
   const findMember = (memberId) => db.prepare(`
-    SELECT id, username, display_name, email, phone, admin_notes, role, status, created_at, last_login_at,
+    SELECT id, username, display_name, nickname, email, phone, city, birthday, shirt_size, bio, interests, gear,
+      emergency_name, emergency_relation, emergency_phone, member_no, admin_notes, role, status, created_at, last_login_at,
       google_id IS NOT NULL AS has_google, password_hash IS NOT NULL AS has_password,
       (username IS NOT NULL AND password_hash IS NOT NULL) OR google_id IS NOT NULL AS has_login
     FROM users WHERE id = ?`).get(memberId);
@@ -81,57 +83,71 @@ module.exports = function adminMemberRoutes({ db }) {
     return res.redirect(`/admin/members?year=${year}`);
   });
 
-  // ---- One member
-  router.get('/members/:id', (req, res, next) => {
-    const member = findMember(id(req));
-    if (!member) return next();
+  // ---- One member: a header with the essentials, and tabs of details saved by one form.
+  const showMember = (req, res, member, { v, links, formError = null } = {}) => {
     const codes = req.session.memberCode?.memberId === member.id ? req.session.memberCode : null;
     delete req.session.memberCode;
     const photoCount = db.prepare('SELECT COUNT(*) FROM photos WHERE owner_id = ?').pluck().get(member.id);
-    return res.render('admin/member', {
-      title: member.display_name, member, years: yearsOf(member.id), currentYear: thisYear(), firstYear: FIRST_YEAR, code: codes, photoCount,
+    const years = yearsOf(member.id);
+    res.status(formError ? 400 : 200).render('admin/member', {
+      title: member.display_name, member, years, currentYear: thisYear(), firstYear: FIRST_YEAR, code: codes, photoCount,
+      v: v || { ...profile.formValues(member), member_no: member.member_no || '', role: member.role, status: member.status, admin_notes: member.admin_notes || '', years },
+      links: links || profile.loadLinks(db, member.id),
+      profile, yearRanges: profile.yearRanges, formError,
     });
+  };
+
+  router.get('/members/:id', (req, res, next) => {
+    const member = findMember(id(req));
+    if (!member) return next();
+    return showMember(req, res, member);
   });
 
   router.post('/members/:id', (req, res, next) => {
     const member = findMember(id(req));
     if (!member) return next();
-    const parsed = personSchema.safeParse(req.body);
-    if (!parsed.success) { req.flash('error', parsed.error.issues[0].message); return toMember(res, member.id); }
-    const d = parsed.data;
-    if (emailTaken(d.email, member.id)) { req.flash('error', 'Another member already uses that email address.'); return toMember(res, member.id); }
+    const b = req.body;
+    const memberNo = String(b.member_no ?? '').trim().slice(0, 20);
+    const notes = String(b.admin_notes ?? '').trim().slice(0, 2000);
+    // Years come from the tick boxes; only replaced when the year picker was part of the form.
+    const yearsGiven = b.years_form !== undefined;
+    const years = [...new Set([].concat(b.years ?? []).map(parseYear).filter(Boolean))].sort((x, y) => y - x);
+
+    const p = profile.parseProfile(b);
+    const l = profile.parseLinks(b);
+    let error = p.error || l.error;
+    if (!error && emailTaken(p.data.email, member.id)) error = 'Another member already uses that email address.';
+    if (!error && memberNo && db.prepare('SELECT 1 FROM users WHERE member_no = ? COLLATE NOCASE AND id != ?').get(memberNo, member.id)) {
+      error = `Member no. ${memberNo} is already used by someone else.`;
+    }
+    if (error) {
+      return showMember(req, res, member, {
+        formError: error,
+        links: l.links,
+        v: { ...profile.formValues(b), member_no: memberNo, role: b.role || member.role, status: b.status || member.status, admin_notes: notes,
+          years: yearsGiven ? years : yearsOf(member.id) },
+      });
+    }
 
     let { role, status } = member;
     if (member.id !== req.user.id) {
-      if (['member', 'admin'].includes(req.body.role)) role = req.body.role;
-      if (['active', 'suspended'].includes(req.body.status)) status = req.body.status;
-    } else if (req.body.role && (req.body.role !== member.role || req.body.status !== member.status)) {
-      req.flash('error', 'You cannot change your own role or status. Ask another administrator. Your other changes were saved.');
+      if (['member', 'admin'].includes(b.role)) role = b.role;
+      if (['active', 'suspended'].includes(b.status)) status = b.status;
     }
-    db.prepare('UPDATE users SET display_name = ?, email = ?, phone = ?, admin_notes = ?, role = ?, status = ? WHERE id = ?')
-      .run(d.display_name, d.email || null, d.phone || null, d.admin_notes || null, role, status, member.id);
+    db.transaction(() => {
+      profile.saveProfile(db, member.id, p.data, l.links);
+      db.prepare('UPDATE users SET member_no = ?, admin_notes = ?, role = ?, status = ? WHERE id = ?')
+        .run(memberNo || null, notes || null, role, status, member.id);
+      if (yearsGiven) {
+        db.prepare('DELETE FROM membership_years WHERE user_id = ?').run(member.id);
+        const add = db.prepare('INSERT INTO membership_years (user_id, year) VALUES (?, ?)');
+        years.forEach((y) => add.run(member.id, y));
+      }
+    })();
     if (status === 'suspended') db.prepare("DELETE FROM sessions WHERE json_extract(data, '$.passport.user') = ?").run(member.id);
-    if (!req.session.flash) req.flash('success', 'The member’s details have been saved.');
-    return toMember(res, member.id);
-  });
-
-  router.post('/members/:id/years', (req, res, next) => {
-    const member = findMember(id(req));
-    if (!member) return next();
-    const years = String(req.body.year ?? '').split(/[\s,]+/).filter(Boolean);
-    const valid = years.map(parseYear);
-    if (!years.length || valid.some((y) => !y)) {
-      req.flash('error', `Please enter years between ${FIRST_YEAR} and ${thisYear() + 1}, e.g. 2019 or 2019, 2021.`);
-      return toMember(res, member.id);
-    }
-    const add = db.prepare('INSERT OR IGNORE INTO membership_years (user_id, year) VALUES (?, ?)');
-    db.transaction(() => valid.forEach((y) => add.run(member.id, y)))();
-    return toMember(res, member.id);
-  });
-
-  router.post('/members/:id/years/:year/delete', (req, res) => {
-    db.prepare('DELETE FROM membership_years WHERE user_id = ? AND year = ?').run(id(req), Number(req.params.year));
-    return toMember(res, id(req));
+    req.flash('success', `${p.data.display_name}’s details have been saved.`);
+    const tab = /^tab-[a-z]+$/.test(b.tab || '') ? `#${b.tab}` : '';
+    return res.redirect(`/admin/members/${member.id}${tab}`);
   });
 
   // Invite code that attaches a website account to this roster entry.

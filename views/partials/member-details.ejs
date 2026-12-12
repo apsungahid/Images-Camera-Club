@@ -1,0 +1,71 @@
+<%#
+  Member details fields, shared by the admin member page and the member's account page.
+  Locals: v (formValues), links (rows), profile (PLATFORMS, SHIRT_SIZES, MONTHS, MAX_LINKS), who ('you' or the member's first name).
+%>
+<section class="detail-section" id="tab-profile" data-tab-panel="Profile">
+  <h3 class="detail-title">Profile</h3>
+  <div class="row">
+    <div class="field"><label for="m-name">Full name</label><input id="m-name" name="display_name" type="text" maxlength="80" required value="<%= v.display_name %>"></div>
+    <div class="field"><label for="m-nick">Nickname <span class="opt">optional</span></label><input id="m-nick" name="nickname" type="text" maxlength="40" value="<%= v.nickname %>" placeholder="What friends call <%= who === 'you' ? 'you' : 'them' %>"></div>
+  </div>
+  <div class="field">
+    <label for="m-bio">About <span class="opt">optional</span></label>
+    <textarea id="m-bio" name="bio" rows="4" maxlength="1000" placeholder="A few lines about <%= who === 'you' ? 'yourself' : who %> as a photographer."><%= v.bio %></textarea>
+    <span class="hint">Shown on the portfolio page.</span>
+  </div>
+  <div class="row">
+    <div class="field"><label for="m-interests">Likes to photograph <span class="opt">optional</span></label><input id="m-interests" name="interests" type="text" maxlength="300" value="<%= v.interests %>" placeholder="e.g. Street, landscape, birds"></div>
+    <div class="field"><label for="m-gear">Camera gear <span class="opt">optional</span></label><input id="m-gear" name="gear" type="text" maxlength="500" value="<%= v.gear %>" placeholder="e.g. Fujifilm X-T5, 23mm f/1.4"></div>
+  </div>
+  <div class="row">
+    <div class="field">
+      <label for="m-bmonth">Birthday <span class="opt">optional</span></label>
+      <div class="split">
+        <select id="m-bmonth" name="birth_month" aria-label="Birthday month">
+          <option value="">Month</option>
+          <% profile.MONTHS.forEach((m, i) => { %><option value="<%= i + 1 %>" <%= v.birth_month === i + 1 ? 'selected' : '' %>><%= m %></option><% }) %>
+        </select>
+        <select name="birth_day" aria-label="Birthday day">
+          <option value="">Day</option>
+          <% for (let d = 1; d <= 31; d += 1) { %><option value="<%= d %>" <%= v.birth_day === d ? 'selected' : '' %>><%= d %></option><% } %>
+        </select>
+      </div>
+      <span class="hint">Month and day only, for birthday greetings.</span>
+    </div>
+    <div class="field">
+      <label for="m-shirt">Shirt size <span class="opt">optional</span></label>
+      <select id="m-shirt" name="shirt_size">
+        <option value="">Not given</option>
+        <% profile.SHIRT_SIZES.forEach((s) => { %><option value="<%= s %>" <%= v.shirt_size === s ? 'selected' : '' %>><%= s %></option><% }) %>
+      </select>
+      <span class="hint">For club shirts and jackets.</span>
+    </div>
+  </div>
+</section>
+
+<section class="detail-section" id="tab-contact" data-tab-panel="Contact">
+  <h3 class="detail-title">Contact</h3>
+  <div class="row">
+    <div class="field"><label for="m-email">Email <span class="opt">optional</span></label><input id="m-email" name="email" type="email" maxlength="200" value="<%= v.email %>"></div>
+    <div class="field"><label for="m-phone">Mobile number <span class="opt">optional</span></label><input id="m-phone" name="phone" type="text" inputmode="tel" maxlength="40" value="<%= v.phone %>" placeholder="e.g. 0917 123 4567"></div>
+  </div>
+  <div class="field"><label for="m-city">City or town <span class="opt">optional</span></label><input id="m-city" name="city" type="text" maxlength="80" value="<%= v.city %>" placeholder="e.g. Mandaue City"></div>
+  <p class="label detail-sub">In case of emergency</p>
+  <div class="row row-thirds">
+    <div class="field"><label for="m-ename">Contact person</label><input id="m-ename" name="emergency_name" type="text" maxlength="80" value="<%= v.emergency_name %>"></div>
+    <div class="field"><label for="m-erel">Relationship</label><input id="m-erel" name="emergency_relation" type="text" maxlength="40" value="<%= v.emergency_relation %>" placeholder="e.g. Spouse"></div>
+    <div class="field"><label for="m-ephone">Their number</label><input id="m-ephone" name="emergency_phone" type="text" inputmode="tel" maxlength="40" value="<%= v.emergency_phone %>"></div>
+  </div>
+  <span class="hint">Only club administrators see contact and emergency details. Used on photo walks and trips.</span>
+</section>
+
+<section class="detail-section" id="tab-social" data-tab-panel="Social media">
+  <h3 class="detail-title">Social media and websites</h3>
+  <p class="muted small">Add as many as you like, including more than one account on the same platform. Paste a link or just the username. Choose <em>Other…</em> for a platform not in the list.</p>
+  <div class="social-rows" data-social-rows data-max="<%= profile.MAX_LINKS %>">
+    <% const rows = links.length ? links : [{ platform: 'facebook', label: '', url: '' }]; %>
+    <% rows.forEach((l) => { %><%- include('social-row', { l, platforms: profile.PLATFORMS }) %><% }) %>
+  </div>
+  <template data-social-template><%- include('social-row', { l: { platform: 'facebook', label: '', url: '' }, platforms: profile.PLATFORMS }) %></template>
+  <button class="btn btn-ghost btn-sm" type="button" data-social-add>+ Add a link</button>
+</section>

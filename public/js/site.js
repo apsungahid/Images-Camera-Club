@@ -159,3 +159,109 @@ document.querySelectorAll('[data-slider]').forEach((track) => {
     startX = null;
   });
 })();
+
+// Tabs over the sections of one form (admin member page). Without the script every section shows.
+document.querySelectorAll('form[data-tabs]').forEach((form) => {
+  const links = [...form.querySelectorAll('.tabs a')];
+  const panels = [...form.querySelectorAll('[data-tab-panel]')];
+  const input = form.querySelector('[data-tab-input]');
+  const select = (id, focus) => {
+    if (!panels.some((p) => p.id === id)) id = panels[0].id;
+    panels.forEach((p) => { p.hidden = p.id !== id; });
+    links.forEach((a) => {
+      const on = a.getAttribute('href') === `#${id}`;
+      a.setAttribute('aria-selected', String(on));
+      a.setAttribute('role', 'tab');
+      if (on && focus) a.focus();
+    });
+    if (input) input.value = id;
+  };
+  form.classList.add('tabs-ready');
+  form.querySelector('.tabs').setAttribute('role', 'tablist');
+  links.forEach((a) => a.addEventListener('click', (e) => {
+    e.preventDefault();
+    const id = a.getAttribute('href').slice(1);
+    select(id);
+    history.replaceState(null, '', `#${id}`);
+  }));
+  // A problem in a hidden tab: show that tab so the browser can point at the field.
+  form.addEventListener('invalid', (e) => {
+    const panel = e.target.closest('[data-tab-panel]');
+    if (panel?.hidden) select(panel.id);
+  }, true);
+  select(location.hash.slice(1));
+});
+
+// Social media rows: add, remove, and show the name box for "Other".
+document.querySelectorAll('[data-social-rows]').forEach((rows) => {
+  const section = rows.parentElement;
+  const template = section.querySelector('[data-social-template]');
+  const add = section.querySelector('[data-social-add]');
+  const max = Number(rows.dataset.max) || 20;
+  const refresh = () => { add.hidden = rows.children.length >= max; };
+  add.addEventListener('click', () => {
+    const last = rows.lastElementChild;
+    rows.append(template.content.cloneNode(true));
+    const row = rows.lastElementChild;
+    // Default to the platform of the row above, which is usually what comes next.
+    if (last) {
+      row.querySelector('select').value = last.querySelector('select').value;
+      row.classList.toggle('is-other', row.querySelector('select').value === 'other');
+    }
+    row.querySelector('input[name="social_url"]').focus();
+    refresh();
+  });
+  rows.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-social-remove]');
+    if (!btn) return;
+    const row = btn.closest('[data-social-row]');
+    if (rows.children.length === 1) row.querySelectorAll('input').forEach((i) => { i.value = ''; });
+    else row.remove();
+    refresh();
+  });
+  rows.addEventListener('change', (e) => {
+    if (!e.target.matches('select')) return;
+    const row = e.target.closest('[data-social-row]');
+    row.classList.toggle('is-other', e.target.value === 'other');
+    if (e.target.value === 'other') row.querySelector('.social-label').focus();
+  });
+  refresh();
+});
+
+// Membership years: live count, earlier decades, and ticking a range of years at once.
+document.querySelectorAll('[data-year-picker]').forEach((picker) => {
+  const boxes = () => [...picker.querySelectorAll('input[name="years"]')];
+  const count = picker.querySelector('[data-year-count]');
+  const update = () => {
+    const n = boxes().filter((b) => b.checked).length;
+    count.textContent = `${n} year${n === 1 ? '' : 's'} ticked`;
+  };
+  picker.addEventListener('change', update);
+  picker.querySelector('[data-year-early]')?.addEventListener('click', (e) => {
+    picker.querySelectorAll('[data-early]').forEach((d) => { d.hidden = false; });
+    e.target.remove();
+  });
+  const range = picker.querySelector('[data-year-range]');
+  range.hidden = false;
+  const [from, to] = range.querySelectorAll('input');
+  range.querySelector('button').addEventListener('click', () => {
+    let a = Number(from.value);
+    let b = Number(to.value || from.value);
+    if (!a) { from.focus(); return; }
+    if (a > b) [a, b] = [b, a];
+    boxes().forEach((box) => {
+      const y = Number(box.value);
+      if (y >= a && y <= b) {
+        box.checked = true;
+        box.closest('[data-early]')?.removeAttribute('hidden');
+      }
+    });
+    from.value = '';
+    to.value = '';
+    update();
+  });
+  // Enter in the range boxes ticks the years instead of saving the whole form.
+  range.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); range.querySelector('button').click(); }
+  });
+});

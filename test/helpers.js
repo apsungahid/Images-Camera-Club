@@ -35,7 +35,9 @@ class Client {
     let body;
     if (form) {
       headers['content-type'] = 'application/x-www-form-urlencoded';
-      body = new URLSearchParams({ _csrf: this.csrf, ...form }).toString();
+      // Array values become repeated fields, as a browser sends them.
+      body = new URLSearchParams(Object.entries({ _csrf: this.csrf, ...form })
+        .flatMap(([k, v]) => [].concat(v).map((x) => [k, String(x)]))).toString();
     }
     const res = await fetch(this.base + path, { method, headers, body, redirect: 'manual' });
     const setCookie = res.headers.get('set-cookie');

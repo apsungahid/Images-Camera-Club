@@ -1,36 +1,35 @@
 <section class="page-head">
   <div class="wrap">
-    <p class="eyebrow"><%= user.role === 'admin' ? 'Administrator' : 'Member' %></p>
-    <h1><%= user.display_name %></h1>
-    <p class="muted"><% if (user.username) { %>Signed in as <strong><%= user.username %></strong><% } else { %>Signed in with Google<% } %></p>
+    <p class="eyebrow"><%= user.role === 'admin' ? 'Administrator' : 'Member' %><%= me.member_no ? ` · No. ${me.member_no}` : '' %></p>
+    <h1><%= me.display_name %></h1>
+    <p class="muted"><% if (me.username) { %>Signed in as <strong><%= me.username %></strong><% } else { %>Signed in with Google<% } %>
+      · <%= years.length ? `Member in ${yearRanges(years)}` : 'No membership years recorded yet' %></p>
   </div>
 </section>
 <section class="section flush-top">
-  <div class="wrap">
+  <div class="wrap stack">
     <a class="panel account-photos-link plain" href="/account/photos">
       <span><span class="eyebrow">Gallery</span><strong>Your photos</strong><span class="muted small">Upload, edit and choose categories for your photos.</span></span>
       <span aria-hidden="true">&rarr;</span>
     </a>
-  </div>
-  <div class="wrap two-col">
-    <div class="panel">
-      <h2>Profile</h2>
-      <form class="form" method="post" action="/account/profile">
-        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-        <div class="field">
-          <label for="display_name">Full name</label>
-          <input id="display_name" name="display_name" type="text" required value="<%= user.display_name %>">
-        </div>
-        <div class="field">
-          <label for="bio">About you</label>
-          <textarea id="bio" name="bio" maxlength="1000" placeholder="What you shoot, your gear, where you like to photograph…"><%= user.bio || '' %></textarea>
-          <span class="hint">Shown on your portfolio page.</span>
-        </div>
-        <div><button class="btn" type="submit">Save profile</button></div>
-      </form>
-    </div>
 
-    <div class="stack">
+    <% if (formError) { %><div class="alert alert-error" role="alert"><%= formError %> Nothing was saved yet; your changes are still below.</div><% } %>
+
+    <form class="form member-form" method="post" action="/account/profile">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="panel">
+        <div class="detail-intro">
+          <h2>Your details</h2>
+          <p class="muted small">Keep these up to date so the club can reach you. Your membership years and member number are kept by the club’s administrators; ask one of them if something is wrong.</p>
+        </div>
+        <%- include('../partials/member-details', { v, links, profile, who: 'you' }) %>
+      </div>
+      <div class="save-bar">
+        <button class="btn" type="submit">Save details</button>
+      </div>
+    </form>
+
+    <div class="two-col">
       <div class="panel">
         <h2><%= user.has_password ? 'Change password' : 'Set a password' %></h2>
         <form class="form" method="post" action="/account/password">
@@ -44,26 +43,28 @@
         </form>
       </div>
 
-      <% if (googleEnabled) { %>
-      <div class="panel">
-        <h2>Google sign-in</h2>
-        <% if (user.google_id) { %>
-          <p class="muted">Your Google account is linked. You can sign in with Google.</p>
-          <form method="post" action="/account/unlink-google">
-            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-            <button class="btn btn-ghost btn-sm" type="submit">Remove Google sign-in</button>
-          </form>
-        <% } else { %>
-          <p class="muted">Link a Google account to sign in without a password.</p>
-          <%- include('../partials/google-button', { href: '/auth/google/link', label: 'Link Google account' }) %>
+      <div class="stack">
+        <% if (googleEnabled) { %>
+        <div class="panel">
+          <h2>Google sign-in</h2>
+          <% if (user.google_id) { %>
+            <p class="muted">Your Google account is linked. You can sign in with Google.</p>
+            <form method="post" action="/account/unlink-google">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button class="btn btn-ghost btn-sm" type="submit">Remove Google sign-in</button>
+            </form>
+          <% } else { %>
+            <p class="muted">Link a Google account to sign in without a password.</p>
+            <%- include('../partials/google-button', { href: '/auth/google/link', label: 'Link Google account' }) %>
+          <% } %>
+        </div>
         <% } %>
-      </div>
-      <% } %>
 
-      <form method="post" action="/logout">
-        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-        <button class="btn btn-ghost" type="submit">Sign out</button>
-      </form>
+        <form method="post" action="/logout">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button class="btn btn-ghost" type="submit">Sign out</button>
+        </form>
+      </div>
     </div>
   </div>
 </section>

@@ -3,10 +3,7 @@ const { z } = require('zod');
 const { hashPassword, verifyPassword } = require('../lib/passwords');
 const { requireMember } = require('../lib/security');
 
-const profileSchema = z.object({
-  display_name: z.string().trim().min(2, 'Please enter your full name.').max(80),
-  bio: z.string().trim().max(1000, 'Bio: at most 1000 characters.').optional().default(''),
-});
+const profile = require('../lib/member-profile');
 
 const passwordSchema = z.object({
   current: z.string().optional().default(''),
@@ -18,20 +15,30 @@ module.exports = function accountRoutes({ db }) {
   const router = express.Router();
   router.use('/account', requireMember);
 
-  router.get('/account', (req, res) => {
-    res.render('pages/account', { title: 'Your account' });
-  });
+  // Members keep their own details up to date. Member no., role, status, notes and membership
+  // years are set by administrators only, so they are never read from this form.
+  const showAccount = (req, res, { v, links, formError = null } = {}) => {
+    const me = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+    const years = db.prepare('SELECT year FROM membership_years WHERE user_id = ? ORDER BY year').pluck().all(req.user.id);
+    res.status(formError ? 400 : 200).render('pages/account', {
+      title: 'Your account', me, years, yearRanges: profile.yearRanges, profile, formError,
+      v: v || profile.formValues(me), links: links || profile.loadLinks(db, req.user.id),
+    });
+  };
+
+  router.get('/account', (req, res) => showAccount(req, res));
 
   router.post('/account/profile', (req, res) => {
-    const parsed = profileSchema.safeParse(req.body);
-    if (!parsed.success) {
-      req.flash('error', parsed.error.issues[0].message);
-    } else {
-      db.prepare('UPDATE users SET display_name = ?, bio = ? WHERE id = ?')
-        .run(parsed.data.display_name, parsed.data.bio || null, req.user.id);
-      req.flash('success', 'Your profile has been saved.');
+    const p = profile.parseProfile(req.body);
+    const l = profile.parseLinks(req.body);
+    let error = p.error || l.error;
+    if (!error && p.data.email && db.prepare('SELECT 1 FROM users WHERE email = ? AND id != ?').get(p.data.email, req.user.id)) {
+      error = 'That email address is already used by another member.';
     }
-    res.redirect('/account');
+    if (error) return showAccount(req, res, { formError: error, v: profile.formValues(req.body), links: l.links });
+    db.transaction(() => profile.saveProfile(db, req.user.id, p.data, l.links))();
+    req.flash('success', 'Your details have been saved.');
+    return res.redirect('/account');
   });
 
   router.post('/account/password', (req, res) => {

@@ -1,0 +1,8 @@
+<div class="social-row<%= l.platform === 'other' ? ' is-other' : '' %>" data-social-row>
+  <select name="social_platform" aria-label="Platform">
+    <% platforms.forEach((p) => { %><option value="<%= p.key %>" <%= l.platform === p.key ? 'selected' : '' %>><%= p.name %></option><% }) %>
+  </select>
+  <input class="social-label" name="social_label" type="text" maxlength="40" value="<%= l.label || '' %>" placeholder="Platform name" aria-label="Platform name">
+  <input name="social_url" type="text" maxlength="300" value="<%= l.url %>" placeholder="Link or @username" aria-label="Link or username">
+  <button class="social-remove" type="button" data-social-remove aria-label="Remove this link" title="Remove">&times;</button>
+</div>

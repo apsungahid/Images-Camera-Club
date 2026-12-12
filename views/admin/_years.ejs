@@ -1,0 +1,38 @@
+<%#
+  Membership years as a grid of tick boxes, one row per decade. Locals: years, currentYear, firstYear.
+%>
+<%
+  const last = currentYear + 1;
+  const shownFrom = Math.min(currentYear - 9, ...years);
+  const decades = [];
+  for (let d = Math.floor(last / 10) * 10; d >= Math.floor(firstYear / 10) * 10; d -= 10) decades.push(d);
+  const hasEarly = decades.some((d) => d + 9 < shownFrom);
+%>
+<div class="year-picker" data-year-picker>
+  <input type="hidden" name="years_form" value="1">
+  <div class="year-picker-head">
+    <span class="year-count" data-year-count><%= years.length %> year<%= years.length === 1 ? '' : 's' %> ticked</span>
+    <span class="year-range-tool" data-year-range hidden>
+      <label class="small" for="yr-from">Tick</label>
+      <input id="yr-from" type="number" min="<%= firstYear %>" max="<%= last %>" placeholder="from" aria-label="From year">
+      <span class="small">to</span>
+      <input type="number" min="<%= firstYear %>" max="<%= last %>" placeholder="to" aria-label="To year">
+      <button class="btn btn-ghost btn-sm" type="button">Tick these years</button>
+    </span>
+  </div>
+  <% decades.forEach((d) => { const early = d + 9 < shownFrom; %>
+    <div class="year-decade" <%= early ? 'hidden data-early' : '' %>>
+      <span class="decade-label"><%= d %>s</span>
+      <div class="decade-years">
+        <% for (let y = d; y <= d + 9; y += 1) { %>
+          <% if (y < firstYear || y > last) { %><span class="year-box is-void" aria-hidden="true"></span><% continue; } %>
+          <label class="year-box<%= y === currentYear ? ' is-current' : '' %>">
+            <input type="checkbox" name="years" value="<%= y %>" <%= years.includes(y) ? 'checked' : '' %>>
+            <span><%= y %></span>
+          </label>
+        <% } %>
+      </div>
+    </div>
+  <% }) %>
+  <% if (hasEarly) { %><button class="link-btn small" type="button" data-year-early>Show years before <%= Math.floor(shownFrom / 10) * 10 %></button><% } %>
+</div>

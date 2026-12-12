@@ -41,13 +41,81 @@ test('admin adds a past member to the roster with their years', async () => {
   assert.match((await admin.get(`/admin/members/${id}`)).text, /No website account|no website account/);
 });
 
-test('years can be added and removed one at a time, with bad years refused', async () => {
+test('the year boxes replace the years; bad years are ignored; forms without the boxes keep them', async () => {
   const id = userId('Pedro Past');
-  await admin.get(`/admin/members/${id}`);
-  await admin.post(`/admin/members/${id}/years`, { year: '2024' });
-  await admin.post(`/admin/members/${id}/years`, { year: '1890' });
-  await admin.post(`/admin/members/${id}/years/2015/delete`, {});
+  const page = await admin.get(`/admin/members/${id}`);
+  assert.match(page.text, /2015–2016, 2019/, 'header shows years as ranges');
+  const r = await admin.post(`/admin/members/${id}`, { display_name: 'Pedro Past', years_form: '1', years: ['2016', '2019', '2024', '1890'] });
+  assert.equal(r.status, 302);
   assert.deepEqual(yearsOf(id), [2016, 2019, 2024]);
+  await admin.post(`/admin/members/${id}`, { display_name: 'Pedro Past' });
+  assert.deepEqual(yearsOf(id), [2016, 2019, 2024], 'no year boxes in the form: years untouched');
+});
+
+test('admin saves member details and social links; several on one platform, usernames become links', async () => {
+  const id = userId('Pedro Past');
+  const r = await admin.post(`/admin/members/${id}`, {
+    display_name: 'Pedro Past', nickname: 'Pids', member_no: 'ICC-007', shirt_size: 'XL', birth_month: '2', birth_day: '29',
+    emergency_name: 'Rosa Past', emergency_phone: '0917 111 2222', years_form: '1', years: ['2016', '2019', '2024'],
+    social_platform: ['facebook', 'instagram', 'instagram', 'other', 'website'],
+    social_label: ['', '', '', 'Pixelfed', ''],
+    social_url: ['facebook.com/pedro.past', '@pedro.shoots', 'https://www.instagram.com/pedro.birds/', 'https://pixelfed.social/pedro', ''],
+  });
+  assert.equal(r.status, 302, r.text.slice(0, 300));
+  const u = t.db.prepare('SELECT nickname, member_no, shirt_size, birthday, emergency_name FROM users WHERE id = ?').get(id);
+  assert.deepEqual({ ...u }, { nickname: 'Pids', member_no: 'ICC-007', shirt_size: 'XL', birthday: '02-29', emergency_name: 'Rosa Past' });
+  const links = t.db.prepare('SELECT platform, label, url FROM member_links WHERE user_id = ? ORDER BY position').all(id).map((l) => ({ ...l }));
+  assert.deepEqual(links, [
+    { platform: 'facebook', label: null, url: 'https://facebook.com/pedro.past' },
+    { platform: 'instagram', label: null, url: 'https://www.instagram.com/pedro.shoots' },
+    { platform: 'instagram', label: null, url: 'https://www.instagram.com/pedro.birds/' },
+    { platform: 'other', label: 'Pixelfed', url: 'https://pixelfed.social/pedro' },
+  ]);
+});
+
+test('a bad detail is refused with the typed values kept, and nothing is saved', async () => {
+  const id = userId('Pedro Past');
+  const bad = await admin.post(`/admin/members/${id}`, {
+    display_name: 'Pedro Changed', birth_month: '2', birth_day: '31', years_form: '1', years: ['2016'],
+    social_platform: ['other'], social_label: [''], social_url: ['https://example.com'],
+  });
+  assert.equal(bad.status, 400);
+  assert.match(bad.text, /real birthday/);
+  assert.match(bad.text, /value="Pedro Changed"/);
+  assert.ok(userId('Pedro Past'), 'name not changed');
+  assert.deepEqual(yearsOf(id), [2016, 2019, 2024], 'years not changed');
+
+  const other = await admin.post(`/admin/members/${id}`, { display_name: 'Pedro Past', social_platform: 'other', social_label: '', social_url: 'https://example.com' });
+  assert.match(other.text, /name the platform/);
+  const junk = await admin.post(`/admin/members/${id}`, { display_name: 'Pedro Past', social_platform: 'website', social_url: 'javascript:alert(1)' });
+  assert.equal(junk.status, 400);
+  const dupNo = await admin.post(`/admin/members/${userId('Maria Member')}`, { display_name: 'Maria Member', member_no: 'icc-007' });
+  assert.match(dupNo.text, /already used/);
+});
+
+test('members edit their own details, but not their years, member no. or notes', async () => {
+  const id = userId('Maria Member');
+  t.db.prepare('INSERT OR IGNORE INTO membership_years (user_id, year) VALUES (?, 2025)').run(id);
+  const before = yearsOf(id);
+  const page = await member.get('/account');
+  assert.match(page.text, /Member in 2025/);
+  const r = await member.post('/account/profile', {
+    display_name: 'Maria Member', city: 'Mandaue City', shirt_size: 'M', bio: 'Street and rain.',
+    member_no: 'HACK-1', admin_notes: 'I am the treasurer', role: 'admin', years_form: '1', years: ['1999'],
+    social_platform: ['x', 'x'], social_label: ['', ''], social_url: ['@maria', '@maria_photos'],
+  });
+  assert.equal(r.status, 302, r.text.slice(0, 300));
+  const u = t.db.prepare('SELECT city, shirt_size, member_no, admin_notes, role FROM users WHERE id = ?').get(id);
+  assert.equal(u.city, 'Mandaue City');
+  assert.equal(u.shirt_size, 'M');
+  assert.notEqual(u.member_no, 'HACK-1');
+  assert.notEqual(u.admin_notes, 'I am the treasurer');
+  assert.equal(u.role, 'member');
+  assert.deepEqual(yearsOf(id), before);
+  assert.deepEqual(t.db.prepare('SELECT url FROM member_links WHERE user_id = ? ORDER BY position').pluck().all(id),
+    ['https://x.com/maria', 'https://x.com/maria_photos']);
+  const shown = await member.get('/account');
+  assert.match(shown.text, /value="@maria"|value="https:\/\/x.com\/maria"/);
 });
 
 test('“mark all active accounts” adds the year only to people with a website account', async () => {
