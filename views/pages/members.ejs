@@ -9,28 +9,42 @@
 <section class="section flush-top">
   <div class="wrap portal-grid">
     <div class="stack">
-      <div class="panel portal-section" id="contests">
-        <p class="eyebrow">Contests</p>
-        <h2>Submit to a contest</h2>
+      <div class="panel portal-section" id="forms">
+        <p class="eyebrow">Forms and Survey</p>
+        <h2>Forms and surveys</h2>
         <div class="article-body small-body"><%- md.blocks(c.contests_text) %></div>
-        <% if (contests.length) { %>
-          <ul class="contest-list">
-            <% contests.forEach((f) => { %>
-              <li>
-                <a class="contest-item plain" href="/members/forms/<%= f.id %>">
+        <% if (forms.length) { %>
+          <%# Search and status. Works without the script (Search button); with it, the list filters as you type. %>
+          <form class="form-tools" method="get" action="/members#forms" role="search" data-form-search>
+            <div class="photo-search">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5" stroke-linecap="round"/></svg>
+              <input type="search" name="q" value="<%= formSearch.q %>" placeholder="Search forms and surveys" aria-label="Search forms and surveys" autocomplete="off">
+            </div>
+            <div class="status-tabs" role="radiogroup" aria-label="Status">
+              <% [['all', 'All'], ['open', 'Open'], ['closed', 'Closed']].forEach(([value, label]) => { %>
+                <label><input type="radio" name="status" value="<%= value %>" <%= formSearch.status === value ? 'checked' : '' %>><span><%= label %> <span class="status-count" data-status-count="<%= value %>"><%= value === 'all' ? forms.length : forms.filter((f) => (value === 'open') === f.isOpen).length %></span></span></label>
+              <% }) %>
+            </div>
+            <button class="btn btn-ghost btn-sm" type="submit" data-search-submit>Search</button>
+          </form>
+          <ul class="contest-list" data-form-list>
+            <% forms.forEach((f) => { %>
+              <li data-search="<%= f.searchText %>" data-open="<%= f.isOpen ? 1 : 0 %>" <%= f.match ? '' : 'hidden' %>>
+                <a class="contest-item plain<%= f.isOpen ? '' : ' is-closed' %>" href="/members/forms/<%= f.id %>">
                   <span class="contest-main">
                     <strong><%= f.title %></strong>
                     <span class="muted small">
-                      <% if (f.state === 'open') { %><%= f.closes_at ? `Closes ${fmt.eventDay(f.closes_at)}, ${fmt.eventTime(f.closes_at)}` : 'Open' %><% } else { %><%= f.state === 'locked' ? 'Temporarily closed' : 'Closed' %><% } %>
+                      <% if (f.state === 'open') { %><%= f.closes_at ? `Closes ${fmt.eventDay(f.closes_at)}, ${fmt.eventTime(f.closes_at)}` : 'Open' %><% } else { %><%= f.state === 'locked' ? 'Temporarily closed' : (f.closes_at ? `Closed ${fmt.eventDay(f.closes_at)}` : 'Closed') %><% } %>
                     </span>
                   </span>
                   <span class="contest-status">
-                    <% if (f.my_count > 0) { %><span class="tag tag-members">Sent ✓</span><% } else { %><span class="btn btn-sm">Enter</span><% } %>
+                    <% if (f.my_count > 0) { %><span class="tag tag-members">Sent ✓</span><% } else if (f.isOpen) { %><span class="btn btn-sm">Answer</span><% } else { %><span class="tag">Closed</span><% } %>
                   </span>
                 </a>
               </li>
             <% }) %>
           </ul>
+          <div class="contest-empty" data-form-empty <%= formsShown ? 'hidden' : '' %>>No forms match. <a href="/members#forms" data-form-clear>Show all</a></div>
         <% } else { %>
           <div class="contest-empty"><%- md.inline(c.no_contests) %></div>
         <% } %>

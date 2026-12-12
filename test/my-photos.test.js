@@ -67,11 +67,28 @@ test('category filter and sort', async () => {
   assert.deepEqual(shownTitles((await ana.get('/account/photos?sort=oldest')).text), ['Carbon market', 'Moalboal dawn', 'Colon Street rain']);
 });
 
-test('editing opens a panel for that photo only, and only for its owner', async () => {
+test('without the script, Edit opens the panel right under that photo, only for its owner', async () => {
   const id = t.db.prepare("SELECT id FROM photos WHERE title = 'Moalboal dawn'").pluck().get();
   const page = await ana.get(`/account/photos?edit=${id}`);
-  assert.match(page.text, /class="panel edit-photo"/);
-  assert.match(page.text, /value="Moalboal dawn"/);
+  assert.match(page.text, new RegExp(`id="photo-${id}"[\\s\\S]*?</article>\\s*<section class="panel edit-photo" id=edit`), 'panel follows the card in the grid');
+  assert.match(page.text, /id=edit[\s\S]*?value="Moalboal dawn"/);
   const benTries = await ben.get(`/account/photos?edit=${id}`);
-  assert.doesNotMatch(benTries.text, /edit-photo"/);
+  assert.doesNotMatch(benTries.text, /id=edit/);
+});
+
+test('every card carries its details for the in-place editor', async () => {
+  const page = await ana.get('/account/photos');
+  assert.match(page.text, /data-edit="\{&#34;id&#34;:\d+,&#34;title&#34;:&#34;Colon Street rain&#34;/);
+  assert.match(page.text, /<template data-edit-template>/);
+});
+
+test('after saving, the member returns to the same search, at the photo', async () => {
+  const id = t.db.prepare("SELECT id FROM photos WHERE title = 'Colon Street rain'").pluck().get();
+  const night = t.db.prepare("SELECT id FROM categories WHERE name = 'Street'").pluck().get();
+  await ana.get('/account/photos');
+  const r = await ana.post(`/account/photos/${id}`, { title: 'Colon Street, rain', main_category_id: String(night), caption: 'x', back: '?q=street&sort=title&evil=1' });
+  assert.equal(r.status, 302);
+  assert.equal(r.location, `/account/photos?q=street&sort=title#photo-${id}`);
+  const odd = await ana.post(`/account/photos/${id}`, { title: 'Colon Street, rain', main_category_id: String(night), back: 'https://evil.example/' });
+  assert.equal(odd.location, `/account/photos#photo-${id}`);
 });

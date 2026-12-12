@@ -46,7 +46,7 @@
         </div>
         <div class="row">
           <div class="field"><label for="n-email">Email</label><input id="n-email" name="email" type="email" maxlength="200"></div>
-          <div class="field"><label for="n-phone">Phone</label><input id="n-phone" name="phone" type="text" maxlength="40"></div>
+          <%- include('../partials/phone-field', { id: 'n-phone', name: 'phone', label: 'Phone', value: '', country: 'PH', placeholder: 'e.g. 917 123 4567' }) %>
         </div>
         <div><button class="btn" type="submit">Add to roster</button></div>
       </form>
@@ -60,7 +60,7 @@
           <% members.forEach((m) => { %>
             <tr>
               <td><a href="/admin/members/<%= m.id %>"><strong><%= m.display_name %></strong></a><br><span class="muted small"><%= m.username || m.email || '' %></span></td>
-              <td class="small year-list"><%= m.years ? m.years : '—' %></td>
+              <td class="small year-list"<%- m.years ? ` title="${m.years.split(' ').length} year${m.years.split(' ').length === 1 ? '' : 's'}"` : '' %>><%= m.yearSummary || '—' %></td>
               <td class="small">
                 <% if (!m.has_login) { %><span class="state">No account</span>
                 <% } else { %><%= [m.has_password ? 'Password' : null, m.has_google ? 'Google' : null].filter(Boolean).join(' · ') %><% } %>

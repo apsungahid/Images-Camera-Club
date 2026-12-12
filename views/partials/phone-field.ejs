@@ -1,0 +1,14 @@
+<%#
+  A phone number with a country code picker (the Philippines by default).
+  Locals: id, name, label, value (local number), country (code such as 'PH'), placeholder, optional (bool).
+%>
+<div class="field">
+  <label for="<%= id %>"><%= label %><% if (locals.optional) { %> <span class="opt">optional</span><% } %></label>
+  <%# Without the script this is a plain list; the page script turns it into a searchable picker. %>
+  <div class="phone-input" data-phone>
+    <select name="<%= name %>_country" aria-label="<%= label %>: country code" data-phone-country>
+      <% phoneCountries.forEach((c) => { %><option value="<%= c.code %>" data-dial="<%= c.dial %>" data-name="<%= c.name %>" <%= (country || 'PH') === c.code ? 'selected' : '' %>>+<%= c.dial %> <%= c.name %></option><% }) %>
+    </select>
+    <input id="<%= id %>" name="<%= name %>" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="40" data-phone-number value="<%= value || '' %>"<% if (locals.placeholder) { %> placeholder="<%= placeholder %>"<% } %>>
+  </div>
+</div>

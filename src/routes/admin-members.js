@@ -53,6 +53,7 @@ module.exports = function adminMemberRoutes({ db }) {
     const knownYears = db.prepare('SELECT year, COUNT(*) AS n FROM membership_years GROUP BY year ORDER BY year DESC').all();
     const resetCode = req.session.resetCode || null;
     delete req.session.resetCode;
+    for (const m of members) m.yearSummary = m.years ? profile.yearRanges(m.years.split(' ')) : '';
     res.render('admin/members', { title: 'Members', members, resetCode, year, knownYears, currentYear: thisYear() });
   });
 
@@ -61,6 +62,9 @@ module.exports = function adminMemberRoutes({ db }) {
     const parsed = personSchema.safeParse(req.body);
     if (!parsed.success) { req.flash('error', parsed.error.issues[0].message); return res.redirect('/admin/members'); }
     const d = parsed.data;
+    const mobile = require('../lib/phone').joinPhone(req.body.phone_country, d.phone, 'Phone');
+    if (mobile.error) { req.flash('error', mobile.error); return res.redirect('/admin/members'); }
+    d.phone = mobile.value;
     if (emailTaken(d.email)) { req.flash('error', 'Another member already uses that email address.'); return res.redirect('/admin/members'); }
     const memberId = db.transaction(() => {
       const r = db.prepare('INSERT INTO users (display_name, email, phone, admin_notes) VALUES (?, ?, ?, ?)')

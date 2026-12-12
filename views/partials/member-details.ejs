@@ -47,14 +47,17 @@
   <h3 class="detail-title">Contact</h3>
   <div class="row">
     <div class="field"><label for="m-email">Email <span class="opt">optional</span></label><input id="m-email" name="email" type="email" maxlength="200" value="<%= v.email %>"></div>
-    <div class="field"><label for="m-phone">Mobile number <span class="opt">optional</span></label><input id="m-phone" name="phone" type="text" inputmode="tel" maxlength="40" value="<%= v.phone %>" placeholder="e.g. 0917 123 4567"></div>
+    <%- include('phone-field', { id: 'm-phone', name: 'phone', label: 'Mobile number', value: v.phone, country: v.phone_country, placeholder: 'e.g. 917 123 4567', optional: true }) %>
   </div>
   <div class="field"><label for="m-city">City or town <span class="opt">optional</span></label><input id="m-city" name="city" type="text" maxlength="80" value="<%= v.city %>" placeholder="e.g. Mandaue City"></div>
   <p class="label detail-sub">In case of emergency</p>
-  <div class="row row-thirds">
+  <div class="row">
     <div class="field"><label for="m-ename">Contact person</label><input id="m-ename" name="emergency_name" type="text" maxlength="80" value="<%= v.emergency_name %>"></div>
     <div class="field"><label for="m-erel">Relationship</label><input id="m-erel" name="emergency_relation" type="text" maxlength="40" value="<%= v.emergency_relation %>" placeholder="e.g. Spouse"></div>
-    <div class="field"><label for="m-ephone">Their number</label><input id="m-ephone" name="emergency_phone" type="text" inputmode="tel" maxlength="40" value="<%= v.emergency_phone %>"></div>
+  </div>
+  <div class="row">
+    <%- include('phone-field', { id: 'm-ephone', name: 'emergency_phone', label: 'Their number', value: v.emergency_phone, country: v.emergency_phone_country, placeholder: 'e.g. 917 123 4567' }) %>
+    <div></div>
   </div>
   <span class="hint">Only club administrators see contact and emergency details. Used on photo walks and trips.</span>
 </section>

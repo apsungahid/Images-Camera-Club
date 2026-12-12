@@ -22,7 +22,7 @@
   <div class="wrap">
     <div class="photo-grid protect" data-lightbox>
       <% photos.forEach((p, i) => { const exposure = camera.exposureLine(p); %>
-        <a class="photo-tile" href="/media/<%= p.display_key %>" data-index="<%= i %>" data-title="<%= p.title %>" data-by="<%= p.photographer %>" data-caption="<%= p.caption || '' %>" data-exposure="<%= exposure %>">
+        <a class="photo-tile" href="/media/<%= p.display_key %>" data-index="<%= i %>" data-title="<%= p.title %>" data-by="<%= p.photographer %>" data-caption="<%= p.caption || '' %>" data-exposure="<%= exposure %>" data-place="<%= placeLabel(p) %>">
           <img src="/media/<%= p.thumb_key %>" alt="<%= p.title %>, by <%= p.photographer %>" loading="lazy" draggable="false" width="<%= p.width %>" height="<%= p.height %>">
           <span class="photo-tile-meta"><span class="title"><%= p.title %></span><span class="by"><%= p.photographer %></span><% if (exposure) { %><span class="exposure"><%= exposure %></span><% } %></span>
         </a>

@@ -22,17 +22,17 @@
       <div class="stack-sm">
         <h2 class="list-head"><%= heading %> <span class="muted small"><%= rows.length %></span></h2>
         <div class="table-wrap">
-          <table>
+          <table class="partners-table">
             <tbody>
               <% if (!rows.length) { %><tr><td class="muted">None yet.</td></tr><% } %>
               <% rows.forEach((p, i) => { %>
                 <tr class="<%= p.visible ? '' : 'is-hidden' %>">
-                  <td class="partner-cell">
+                  <td class="partner-cell"><div class="partner-row">
                     <span class="logo-chip"><% if (p.logo_key) { %><img src="/media/<%= p.logo_key %>" alt=""><% } %></span>
                     <span><a href="/admin/partners/<%= p.id %>"><strong><%= p.name %></strong></a>
                       <% if (!p.visible) { %> <span class="state">Hidden</span><% } %>
                       <br><span class="muted small"><%= p.url ? p.url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '') : 'No link' %></span></span>
-                  </td>
+                  </div></td>
                   <td class="actions">
                     <form method="post" action="/admin/partners/<%= p.id %>/move"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="dir" value="up"><button class="btn btn-ghost btn-sm" type="submit" <%= i === 0 ? 'disabled' : '' %> aria-label="Move <%= p.name %> up">&uarr;</button></form>
                     <form method="post" action="/admin/partners/<%= p.id %>/move"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="dir" value="down"><button class="btn btn-ghost btn-sm" type="submit" <%= i === rows.length - 1 ? 'disabled' : '' %> aria-label="Move <%= p.name %> down">&darr;</button></form>

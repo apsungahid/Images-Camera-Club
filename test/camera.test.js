@@ -107,6 +107,6 @@ test('a photo without EXIF gets a note, and the member can type the settings in'
   const bad = await member.post(`/account/photos/${p.id}`, {
     title: 'Scanned film', main_category_id: String(categoryId), aperture: 'wide open', show_exif: '1',
   });
-  assert.equal(bad.location, `/account/photos?edit=${p.id}`);
+  assert.equal(bad.location, `/account/photos?edit=${p.id}#edit`);
   assert.equal(t.db.prepare('SELECT aperture FROM photos WHERE id = ?').pluck().get(p.id), 11, 'bad input does not overwrite');
 });

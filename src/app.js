@@ -29,12 +29,16 @@ function createApp({ db, config }) {
     contentSecurityPolicy: {
       directives: {
         'default-src': ["'self'"],
-        'img-src': ["'self'", 'data:', 'https:'],
+        'img-src': ["'self'", 'data:', 'blob:', 'https:'],
         'style-src': ["'self'", 'https://fonts.googleapis.com'],
         // style="" attributes only (e.g. a photo as a background); no inline <style> or scripts.
         'style-src-attr': ["'unsafe-inline'"],
         'font-src': ["'self'", 'https://fonts.gstatic.com'],
         'script-src': ["'self'"],
+        // MapTiler: place search, and the map's tiles, fonts and styles. MapLibre draws tiles from blob: images
+        // and runs its worker from our own file.
+        'connect-src': ["'self'", 'https://api.maptiler.com'],
+        'worker-src': ["'self'", 'blob:'],
         'form-action': ["'self'", 'https://accounts.google.com'],
         'upgrade-insecure-requests': production ? [] : null,
       },
@@ -46,6 +50,10 @@ function createApp({ db, config }) {
     app.get('/robots.txt', (req, res) => res.type('text').send('User-agent: *\nDisallow: /\n'));
   }
   app.use(express.static(path.join(__dirname, '..', 'public'), { maxAge: production ? '7d' : 0 }));
+  // The map library (MapLibre) for the photo map; served from our own address.
+  app.use('/vendor/maplibre', express.static(path.join(__dirname, '..', 'node_modules', 'maplibre-gl', 'dist'), {
+    maxAge: production ? '7d' : 0, index: false, fallthrough: false,
+  }));
   // Resized member photos. File names are random and never reused, so they can be cached for good.
   app.use('/media', express.static(path.resolve(config.uploadsDir), {
     immutable: true, maxAge: '365d', index: false, dotfiles: 'deny', fallthrough: false,
@@ -60,6 +68,8 @@ function createApp({ db, config }) {
 
   const store = new SqliteStore(db);
   app.locals.sessionStore = store;
+  app.locals.phoneCountries = require('./lib/phone').COUNTRIES;
+  app.locals.placeLabel = require('./lib/places').placeLabel;
   app.use(session({
     name: 'icc.sid',
     secret: config.sessionSecret,
@@ -92,7 +102,7 @@ function createApp({ db, config }) {
   });
   app.use(csrf);
 
-  app.use(require('./routes/public')({ db }));
+  app.use(require('./routes/public')({ db, config }));
   app.use(require('./routes/auth')({ db, config }));
   app.use(require('./routes/account')({ db, config }));
   app.use(require('./routes/photos')({ db, config }));

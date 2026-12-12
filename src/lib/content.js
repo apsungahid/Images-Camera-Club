@@ -69,8 +69,8 @@ Every photograph on this site remains the property of the member who made it. Pl
     fields: [
       { key: 'title', label: 'Title', type: 'line', default: 'Members’ portal' },
       { key: 'intro', label: 'Welcome text', type: 'text', default: 'Everything for club members in one place: contest submissions, the members’ schedule and club news.' },
-      { key: 'contests_text', label: 'Contests section text', type: 'rich', default: 'Internal contests open here during their submission window. Read each contest’s rules before you submit.' },
-      { key: 'no_contests', label: 'Shown when no contest is open', type: 'text', default: 'There is no contest open for submissions right now. Watch the announcements for the next theme.' },
+      { key: 'contests_text', label: 'Forms and surveys section text', type: 'rich', default: 'Club forms, surveys and contest entries open here. Read each one’s instructions before you submit.' },
+      { key: 'no_contests', label: 'Shown when there are no forms', type: 'text', default: 'There are no forms or surveys right now. Watch the announcements for the next one.' },
     ],
   },
 };

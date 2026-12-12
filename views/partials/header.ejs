@@ -6,8 +6,9 @@
 <header class="site-header">
   <div class="wrap">
     <a class="brand" href="/" aria-label="<%= site.fullName %>, home">
-      <%- include('mark') %>
-      <span class="brand-text"><span class="brand-name">Images</span><span class="brand-sub">Camera Club of Cebu</span></span>
+      <%# The club logo: ink on light pages, white on dark ones (the gallery). %>
+      <img class="brand-logo brand-logo-dark" src="/images/logo/logo-dark.webp" alt="" width="720" height="173">
+      <img class="brand-logo brand-logo-light" src="/images/logo/logo-light.webp" alt="" width="720" height="173">
     </a>
     <button class="nav-toggle" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Menu">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 7h18M3 12h18M3 17h18"/></svg>

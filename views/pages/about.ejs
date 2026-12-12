@@ -10,3 +10,22 @@
     <%- md.blocks(c.body) %>
   </div>
 </section>
+<% if (locals.map) { %>
+<section class="section photo-map-section" aria-labelledby="map-title">
+  <div class="wrap">
+    <div class="photo-map-head">
+      <p class="eyebrow">Where we shoot</p>
+      <h2 id="map-title">Our photographs on the map</h2>
+      <p class="muted">Every pin is a member’s photograph. Zoom in to separate them, and click one to see it larger.</p>
+    </div>
+    <div class="photo-map" data-photo-map data-key="<%= map.key %>" data-style="<%= map.style %>" role="region" aria-label="Map of members’ photographs">
+      <p class="photo-map-loading muted small">Loading the map…</p>
+    </div>
+    <%# The map's photos, for the photo viewer (filled in by the map script). %>
+    <div class="photo-map-tiles" data-lightbox aria-hidden="true"></div>
+  </div>
+</section>
+<link rel="stylesheet" href="/vendor/maplibre/maplibre-gl.css">
+<%- include('../partials/lightbox') %>
+<script type="module" src="/js/photo-map.js"></script>
+<% } %>

@@ -132,7 +132,13 @@ test('locking and closing dates stop new answers', async () => {
   await admin.json('POST', `/admin/forms/api/${formId}/lock`);
   const locked = await ben.sendForm('POST', `/members/forms/api/${formId}`, { q1: 'x' }, { q2: { buffer: await jpeg() } });
   assert.equal(locked.status, 423);
-  assert.doesNotMatch((await ben.get('/members')).text, /Streets of Cebu/, 'hidden from members who did not take part');
+  const portal = (await ben.get('/members')).text;
+  assert.match(portal, /Streets of Cebu[\s\S]*?Temporarily closed/, 'listed as closed, under the Closed filter');
+  assert.match((await ben.get('/members?status=open')).text, /<li data-search="streets of cebu[^"]*" data-open="0" hidden>/, 'hidden when only open forms are shown');
+  assert.match((await ben.get('/members?q=streets%20cebu')).text, /<li data-search="streets of cebu[^"]*" data-open="0" >/, 'search finds it by title');
+  const none = (await ben.get('/members?q=underwater')).text;
+  assert.match(none, /<li data-search="streets of cebu[^"]*" data-open="0" hidden>/);
+  assert.match(none, /data-form-empty >No forms match/);
   await admin.json('POST', `/admin/forms/api/${formId}/unlock`);
 
   const form = (await admin.json('GET', `/admin/forms/api/${formId}`)).body;

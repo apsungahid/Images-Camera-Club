@@ -6,7 +6,7 @@
           <span class="catalogue-img" style="background-image:url('/media/<%= c.cover_key %>')" role="img" aria-label="<%= c.name %>"></span>
           <span class="catalogue-text">
             <span class="catalogue-count"><%= c.photo_count %> photograph<%= c.photo_count === 1 ? '' : 's' %></span>
-            <span class="catalogue-name"><%= c.name %></span>
+            <span class="catalogue-name" title="<%= c.name %>"><%= c.name %></span>
           </span>
         </a>
       <% }) %>

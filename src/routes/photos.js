@@ -6,6 +6,7 @@ const { allCategories } = require('../lib/categories');
 const { processUpload, removeFiles, ImageError } = require('../lib/images');
 const site = require('../site');
 const { parseAperture, parseShutter, parseIso, exposureLine } = require('../lib/exposure');
+const { parsePlace, placeValues, placeLabel } = require('../lib/places');
 
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 
@@ -47,6 +48,25 @@ module.exports = function photoRoutes({ db, config }) {
     title: (a, b) => a.title.localeCompare(b.title, 'en', { sensitivity: 'base' }),
   };
 
+  const searchQuery = ({ q, cat, sort }) => {
+    const params = new URLSearchParams();
+    if (q) params.set('q', q);
+    if (cat) params.set('cat', String(cat));
+    if (sort && sort !== 'newest') params.set('sort', sort);
+    return params.toString();
+  };
+  // Where to return after saving: the list with the same search, at the photo.
+  const backQueryOf = (req) => {
+    const raw = String(req.body.back || '');
+    const params = new URLSearchParams(raw.startsWith('?') ? raw.slice(1) : '');
+    const sort = params.get('sort');
+    return searchQuery({ q: (params.get('q') || '').slice(0, 100), cat: Number(params.get('cat')) || null, sort: Object.hasOwn(SORTS, sort) ? sort : null });
+  };
+  const backTo = (req, photoId) => {
+    const query = backQueryOf(req);
+    return `/account/photos${query ? `?${query}` : ''}#photo-${photoId}`;
+  };
+
   function renderPage(req, res, { status = 200, error = null, values = {} } = {}) {
     const categories = allCategories(db);
     const nameOf = new Map(categories.map((c) => [c.id, c.name]));
@@ -63,7 +83,8 @@ module.exports = function photoRoutes({ db, config }) {
           categoryIds,
           categoryNames: cats.map((id) => nameOf.get(id)),
           exposure: exposureLine({ ...p, show_exif: 1 }),
-          searchText: [p.title, p.caption || '', ...cats.map((id) => nameOf.get(id))].join(' ').toLowerCase(),
+          place: placeLabel(p),
+          searchText: [p.title, p.caption || '', placeLabel(p), ...cats.map((id) => nameOf.get(id))].join(' ').toLowerCase(),
         };
       });
 
@@ -86,8 +107,12 @@ module.exports = function photoRoutes({ db, config }) {
       categories,
       usedCategories: categories.filter((c) => all.some((p) => p.categoryIds.includes(c.id))),
       search: { q, cat, sort },
+      // The search to come back to after editing, e.g. '?q=street&sort=title'.
+      backQuery: searchQuery({ q, cat, sort }),
+      back: searchQuery({ q, cat, sort }) ? `?${searchQuery({ q, cat, sort })}` : '',
       limit: config.photoLimit,
       watermark: config.watermark,
+      maptilerKey: config.maptilerKey,
       error,
       values,
     });
@@ -116,6 +141,8 @@ module.exports = function photoRoutes({ db, config }) {
         if (!parsed.success) return fail(parsed.error.issues[0].message);
         const categoryIds = resolveCategories(parsed.data.main_category_id, values.categories);
         if (!categoryIds) return fail('Please choose a main category.');
+        const where = parsePlace(req.body);
+        if (where.error) return fail(where.error);
 
         const owner = db.prepare('SELECT display_name FROM users WHERE id = ?').get(req.user.id);
         let image;
@@ -137,11 +164,11 @@ module.exports = function photoRoutes({ db, config }) {
             // Checked again here in case two uploads finished at the same time.
             if (countFor(req.user.id) >= config.photoLimit) throw new ImageError(`You have reached the limit of ${config.photoLimit} photos.`);
             const r = db.prepare(`INSERT INTO photos (owner_id, title, caption, main_category_id, display_key, thumb_key, width, height, bytes,
-                                    aperture, exposure_time, iso, show_exif, public_ack_at)
-                                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`)
+                                    aperture, exposure_time, iso, show_exif, place_name, place_town, place_country, place_lat, place_lng, place_precision, public_ack_at)
+                                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`)
               .run(req.user.id, parsed.data.title, parsed.data.caption || null, parsed.data.main_category_id,
                 image.displayKey, image.thumbKey, image.width, image.height, image.bytes,
-                image.aperture, image.exposureTime, image.iso, req.body.show_exif === '1' ? 1 : 0);
+                image.aperture, image.exposureTime, image.iso, req.body.show_exif === '1' ? 1 : 0, ...placeValues(where.place));
             setCategories(r.lastInsertRowid, categoryIds);
           })();
         } catch (e) {
@@ -167,21 +194,27 @@ module.exports = function photoRoutes({ db, config }) {
     const aperture = parseAperture(req.body.aperture);
     const shutter = parseShutter(req.body.exposure_time);
     const iso = parseIso(req.body.iso);
+    // The location is changed only when the form has the location field (it always does on this site).
+    const where = req.body.place_form === '1' ? parsePlace(req.body) : null;
     const error = (!parsed.success && parsed.error.issues[0].message) || (!ids && 'Please choose a main category.')
-      || aperture.error || shutter.error || iso.error;
+      || aperture.error || shutter.error || iso.error || where?.error;
     if (error) {
       req.flash('error', error);
-      return res.redirect(`/account/photos?edit=${photo.id}`);
+      return res.redirect(`/account/photos?${backQueryOf(req) ? `${backQueryOf(req)}&` : ''}edit=${photo.id}#edit`);
     }
     db.transaction(() => {
       db.prepare(`UPDATE photos SET title = ?, caption = ?, main_category_id = ?, aperture = ?, exposure_time = ?, iso = ?, show_exif = ?
                   WHERE id = ?`)
         .run(parsed.data.title, parsed.data.caption || null, parsed.data.main_category_id,
           aperture.value, shutter.value, iso.value, req.body.show_exif === '1' ? 1 : 0, photo.id);
+      if (where) {
+        db.prepare('UPDATE photos SET place_name = ?, place_town = ?, place_country = ?, place_lat = ?, place_lng = ?, place_precision = ? WHERE id = ?')
+          .run(...placeValues(where.place), photo.id);
+      }
       setCategories(photo.id, ids);
     })();
     req.flash('success', 'The photo has been updated.');
-    return res.redirect(`/account/photos#photo-${photo.id}`);
+    return res.redirect(backTo(req, photo.id));
   });
 
   router.post('/account/photos/:id/delete', (req, res) => {

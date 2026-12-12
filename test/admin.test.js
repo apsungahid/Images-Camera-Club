@@ -41,6 +41,13 @@ test('admin adds a past member to the roster with their years', async () => {
   assert.match((await admin.get(`/admin/members/${id}`)).text, /No website account|no website account/);
 });
 
+test('the roster shows member years as ranges', async () => {
+  await admin.get('/admin/members');
+  await admin.post('/admin/members', { display_name: 'Rita Ranges', years: '2010 2000 2001 2002 2003 2005 2006' });
+  const page = await admin.get('/admin/members');
+  assert.match(page.text, /title="7 years">2000–2003, 2005–2006, 2010</);
+});
+
 test('the year boxes replace the years; bad years are ignored; forms without the boxes keep them', async () => {
   const id = userId('Pedro Past');
   const page = await admin.get(`/admin/members/${id}`);
@@ -91,6 +98,33 @@ test('a bad detail is refused with the typed values kept, and nothing is saved',
   assert.equal(junk.status, 400);
   const dupNo = await admin.post(`/admin/members/${userId('Maria Member')}`, { display_name: 'Maria Member', member_no: 'icc-007' });
   assert.match(dupNo.text, /already used/);
+});
+
+test('phone numbers carry a country code; the Philippines is the default', async () => {
+  const { splitPhone, joinPhone } = require('../src/lib/phone');
+  assert.deepEqual(joinPhone(undefined, '0917 123 4567'), { value: '+63 917 123 4567' });
+  assert.deepEqual(joinPhone('JP', '090-1234-5678'), { value: '+81 90-1234-5678' });
+  assert.deepEqual(joinPhone('PH', '+1 415 555 0100'), { value: '+1 415 555 0100' });
+  assert.deepEqual(joinPhone('PH', ''), { value: '' });
+  assert.match(joinPhone('PH', 'call me').error, /digits/);
+  assert.deepEqual(splitPhone('+63 917 123 4567'), { country: 'PH', number: '917 123 4567' });
+  assert.deepEqual(splitPhone('+852 9123 4567'), { country: 'HK', number: '9123 4567' });
+  assert.deepEqual(splitPhone('+1 415 555 0100'), { country: 'US', number: '415 555 0100' });
+  assert.deepEqual(splitPhone('0917 000 0000'), { country: 'PH', number: '0917 000 0000' }, 'numbers saved before codes are Philippine');
+  assert.deepEqual(splitPhone(''), { country: 'PH', number: '' });
+
+  const id = userId('Maria Member');
+  await member.get('/account');
+  const r = await member.post('/account/profile', { display_name: 'Maria Member', phone_country: 'SG', phone: '8123 4567', emergency_phone_country: 'PH', emergency_phone: '0917 222 3333' });
+  assert.equal(r.status, 302);
+  const u = t.db.prepare('SELECT phone, emergency_phone FROM users WHERE id = ?').get(id);
+  assert.deepEqual(u, { phone: '+65 8123 4567', emergency_phone: '+63 917 222 3333' });
+  const page = await member.get('/account');
+  assert.match(page.text, /<option value="SG"[^>]*selected>/);
+  assert.match(page.text, /value="8123 4567"/);
+  const bad = await member.post('/account/profile', { display_name: 'Maria Member', phone_country: 'SG', phone: 'abc' });
+  assert.equal(bad.status, 400);
+  assert.match(bad.text, /<option value="SG"[^>]*selected>/, 'the chosen country is kept when saving fails');
 });
 
 test('members edit their own details, but not their years, member no. or notes', async () => {
@@ -197,6 +231,7 @@ test('members portal: members only, with the no-contest message', async () => {
   assert.equal(guest.location, '/login');
   const page = await member.get('/members');
   assert.equal(page.status, 200);
-  assert.match(page.text, /no contest open/);
+  assert.match(page.text, /Forms and Survey/);
+  assert.match(page.text, /no forms or surveys right now/);
   assert.match(page.text, /href="\/members"/, 'Members link in the menu');
 });

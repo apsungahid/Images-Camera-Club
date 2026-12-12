@@ -1,6 +1,7 @@
 // Member details shared by the admin member page and the member's own account page:
 // profile fields, social media links and membership-year helpers.
 const { z } = require('zod');
+const phone = require('./phone');
 
 // Most common first; "Other" lets members name any platform themselves.
 const PLATFORMS = [
@@ -67,7 +68,11 @@ function parseProfile(body) {
   const { birth_month: bm, birth_day: bd, ...rest } = parsed.data;
   const birthday = birthdayFrom(bm, bd);
   if (birthday === null) return { error: 'Please choose a real birthday (month and day), or leave both empty.' };
-  return { data: { ...rest, birthday } };
+  const mobile = phone.joinPhone(body.phone_country, rest.phone, 'Mobile number');
+  if (mobile.error) return { error: mobile.error };
+  const emergency = phone.joinPhone(body.emergency_phone_country, rest.emergency_phone, 'Emergency contact number');
+  if (emergency.error) return { error: emergency.error };
+  return { data: { ...rest, phone: mobile.value, emergency_phone: emergency.value, birthday } };
 }
 
 // One link: a full address, a bare domain, or a username for platforms with a profile address.
@@ -147,6 +152,13 @@ function formValues(source) {
     const [m, d] = String(source.birthday || '').split('-').map(Number);
     v.birth_month = m || '';
     v.birth_day = d || '';
+  }
+  // Numbers are shown as country + local number; as typed when saving failed.
+  for (const key of ['phone', 'emergency_phone']) {
+    const typed = source[`${key}_country`] !== undefined;
+    const { country, number } = typed ? { country: source[`${key}_country`], number: v[key] } : phone.splitPhone(v[key]);
+    v[`${key}_country`] = country;
+    v[key] = number;
   }
   return v;
 }

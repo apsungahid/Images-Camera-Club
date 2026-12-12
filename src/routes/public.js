@@ -2,12 +2,14 @@ const express = require('express');
 const { nowLocal } = require('../lib/format');
 const { catalogues, photosInCategory } = require('../lib/categories');
 const { pageContent } = require('../lib/content');
+const { placeLabel } = require('../lib/places');
+const { exposureLine } = require('../lib/exposure');
 
 // Guests see 'public' items; signed-in members also see 'members' items.
 const visibleTo = (req) => (req.user ? ['public', 'members'] : ['public']);
 const inList = (arr) => arr.map(() => '?').join(', ');
 
-module.exports = function publicRoutes({ db }) {
+module.exports = function publicRoutes({ db, config = {} }) {
   const router = express.Router();
 
   const upcomingEvents = (vis, limit) => db.prepare(
@@ -56,7 +58,25 @@ module.exports = function publicRoutes({ db }) {
     });
   });
 
-  router.get('/about', (req, res) => res.render('pages/about', { title: 'About the club', c: pageContent(db, 'about') }));
+  // Tagged photos the visitor may see, for the map on the About page.
+  const mappedPhotos = (vis) => photoQuery(vis, 'AND p.place_lat IS NOT NULL', 2000);
+
+  router.get('/about', (req, res) => res.render('pages/about', {
+    title: 'About the club',
+    c: pageContent(db, 'about'),
+    map: config.maptilerKey && mappedPhotos(visibleTo(req)).length
+      ? { key: config.maptilerKey, style: config.maptilerStyle } : null,
+  }));
+
+  router.get('/about/map.json', (req, res) => {
+    const photos = mappedPhotos(visibleTo(req)).map((p) => ({
+      id: p.id, title: p.title, by: p.photographer, caption: p.caption || '', place: placeLabel(p),
+      exposure: exposureLine(p), thumb: `/media/${p.thumb_key}`, src: `/media/${p.display_key}`,
+      lat: p.place_lat, lng: p.place_lng,
+    }));
+    res.set('Cache-Control', 'private, max-age=60');
+    res.json({ photos });
+  });
 
   router.get('/events', (req, res) => {
     const vis = visibleTo(req);

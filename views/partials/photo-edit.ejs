@@ -1,0 +1,47 @@
+<%#
+  Edit panel for one of the member's photos. Opens inside the grid, under the photo's row.
+  Locals: p (photo, or a blank one for the page script's template), categories, back (search to return to).
+  In the template the page script fills in the values from the card's data-edit.
+%>
+<% const v = p || { id: '', title: '', caption: '', main_category_id: null, categoryIds: [], thumb_key: '', show_exif: 0 }; %>
+<section class="panel edit-photo" <%= p ? 'id=edit' : '' %> aria-label="Edit photo" data-edit-panel>
+  <div class="edit-photo-media"><img src="<%= v.thumb_key ? `/media/${v.thumb_key}` : '' %>" alt="" data-f="thumb"></div>
+  <form class="form" method="post" action="/account/photos/<%= v.id %>" data-f="form">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <input type="hidden" name="back" value="<%= back %>" data-f="back">
+    <div class="edit-photo-head">
+      <h2>Edit photo</h2>
+      <a class="edit-photo-close" href="/account/photos<%= back %><%= v.id ? `#photo-${v.id}` : '' %>" data-edit-close aria-label="Close without saving">&times;</a>
+    </div>
+    <div class="field"><label for="e-title">Title</label><input id="e-title" name="title" type="text" maxlength="120" required value="<%= v.title %>" data-f="title"></div>
+    <div class="field">
+      <label for="e-main">Main category</label>
+        <select id="e-main" name="main_category_id" required data-f="main">
+          <% categories.forEach((c) => { %><option value="<%= c.id %>" <%= v.main_category_id === c.id ? 'selected' : '' %>><%= c.name %></option><% }) %>
+        </select>
+    </div>
+    <fieldset class="field checks">
+      <legend class="label">Also show in</legend>
+      <div class="check-grid">
+        <% categories.forEach((c) => { %>
+          <label class="check"><input type="checkbox" name="categories" value="<%= c.id %>" <%= v.categoryIds.includes(c.id) && c.id !== v.main_category_id ? 'checked' : '' %> data-f="cat"> <%= c.name %></label>
+        <% }) %>
+      </div>
+    </fieldset>
+    <div class="field"><label for="e-caption">Caption</label><textarea id="e-caption" name="caption" rows="3" maxlength="1000" data-f="caption"><%= v.caption || '' %></textarea></div>
+    <%- include('place-field', { v: p }) %>
+    <fieldset class="field checks">
+      <legend class="label">Camera details</legend>
+      <div class="row-3">
+        <div class="field"><label class="sub" for="e-ap">Aperture</label><input id="e-ap" name="aperture" type="text" inputmode="decimal" placeholder="f/2.8" value="<%= camera.formatAperture(v.aperture) || '' %>" data-f="aperture"></div>
+        <div class="field"><label class="sub" for="e-sh">Shutter</label><input id="e-sh" name="exposure_time" type="text" placeholder="1/250" value="<%= (camera.formatShutter(v.exposure_time) || '').replace(/s$/, '') %>" data-f="shutter"></div>
+        <div class="field"><label class="sub" for="e-iso">ISO</label><input id="e-iso" name="iso" type="text" inputmode="numeric" placeholder="400" value="<%= v.iso || '' %>" data-f="iso"></div>
+      </div>
+      <label class="check"><input type="checkbox" name="show_exif" value="1" <%= v.show_exif ? 'checked' : '' %> data-f="show_exif"> Show camera details in the gallery</label>
+    </fieldset>
+    <div class="inline-form">
+      <button class="btn" type="submit">Save changes</button>
+      <a class="btn btn-ghost" href="/account/photos<%= back %><%= v.id ? `#photo-${v.id}` : '' %>" data-edit-close>Cancel</a>
+    </div>
+  </form>
+</section>

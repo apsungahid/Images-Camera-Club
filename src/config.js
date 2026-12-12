@@ -15,6 +15,9 @@ function loadConfig(env = process.env) {
     formsDir: env.FORMS_DIR || 'data/forms',
     // Demo/staging copies (e.g. icc.dualcrest.com) ask search engines not to list them.
     noindex: env.NOINDEX === 'true',
+    // Map and place search for photo locations. Shown to browsers, so restrict it to the site in MapTiler.
+    maptilerKey: (env.MAPTILER_KEY || '').trim() || null,
+    maptilerStyle: (env.MAPTILER_STYLE || 'dataviz-light').trim(),
     google: env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
       ? { clientID: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET }
       : null,

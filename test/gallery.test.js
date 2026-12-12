@@ -101,7 +101,7 @@ test('small images and non-images are refused', async () => {
 
 test('gallery shows catalogues alphabetically, only those with photos', async () => {
   const page = await t.client().get('/gallery');
-  const names = [...page.text.matchAll(/class="catalogue-name">([^<]+)</g)].map((m) => m[1]);
+  const names = [...page.text.matchAll(/class="catalogue-name"[^>]*>([^<]+)</g)].map((m) => m[1]);
   assert.deepEqual(names, ['Aerial', 'Street'], 'Wildlife has no photos, so it is hidden');
   const category = await t.client().get('/gallery/aerial');
   assert.equal(category.status, 200);
