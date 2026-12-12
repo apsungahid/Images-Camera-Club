@@ -46,7 +46,7 @@ test('members tag a location when editing; it can be searched and removed', asyn
   const page = await ana.get('/account/photos?q=dalaguete');
   assert.match(page.text, /Showing 1 of 1|1 photo/);
   assert.match(page.text, /class="my-photo-place small">.*Osmeña Peak, Dalaguete, Cebu/s);
-  assert.match(page.text, /data-place data-key="test-key"/, 'the search field is on the page');
+  assert.match(page.text, /data-place-field data-key="test-key"/, 'the search field is on the page');
 
   // Switching to town only, without searching again, keeps only the town.
   await ana.post(`/account/photos/${photoId}`, { title: 'Osmeña Peak sunrise', main_category_id: '1', place_form: '1', ...PEAK, place_precision: 'town' });

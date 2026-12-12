@@ -466,7 +466,7 @@ document.addEventListener('change', (e) => {
     f('shutter').value = d.shutter;
     f('iso').value = d.iso;
     f('show_exif').checked = d.showExif;
-    window.placeField?.init(panel.querySelector('[data-place]'), d.place);
+    window.placeField?.init(panel.querySelector('[data-place-field]'), d.place);
     panel.querySelectorAll('[data-edit-close]').forEach((a) => { a.href = `#photo-${d.id}`; });
     card = c;
     card.classList.add('is-editing');
@@ -813,7 +813,7 @@ window.placeField = (() => {
     });
   }
 
-  document.querySelectorAll('[data-place]').forEach((el) => init(el));
+  document.querySelectorAll('[data-place-field]').forEach((el) => init(el));
   return { init };
 })();
 

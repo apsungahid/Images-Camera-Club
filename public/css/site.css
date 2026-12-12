@@ -1034,7 +1034,7 @@ dialog.leave[open] .leave-fill { animation: leave-progress var(--leave-seconds, 
 .cc-none { margin: 8px 6px 4px; font-size: .85rem; color: var(--muted); }
 
 /* ================= Photo location ================= */
-.place-field { display: grid; gap: 10px; }
+.place-field { display: grid; gap: 10px; border: 0; padding: 0; margin: 0; min-width: 0; }
 .place-search { position: relative; }
 .place-search svg { position: absolute; left: 14px; top: 50%; width: 18px; height: 18px; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
 .place-search input { width: 100%; padding: 12px 14px 12px 42px; font: 400 1rem/1.4 var(--sans); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }

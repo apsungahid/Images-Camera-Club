@@ -4,7 +4,7 @@
   Shown only when a MapTiler key is set; without it the location is left as it is.
 %>
 <% if (locals.maptilerKey) { const pv = v || {}; const has = Boolean(pv.place_name); const exact = pv.place_precision === 'exact'; %>
-<fieldset class="field place-field" data-place data-key="<%= maptilerKey %>">
+<fieldset class="field place-field" data-place-field data-key="<%= maptilerKey %>">
   <legend class="label">Location <span class="opt">optional</span></legend>
   <input type="hidden" name="place_form" value="1">
   <input type="hidden" name="place_name" value="<%= pv.place_name || '' %>" data-p="name">
