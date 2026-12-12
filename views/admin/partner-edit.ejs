@@ -1,0 +1,15 @@
+<div class="wrap admin">
+  <%- include('_nav') %>
+  <div class="admin-main stack">
+    <div>
+      <p class="eyebrow"><a class="plain" href="/admin/partners">&larr; Partners &amp; sponsors</a></p>
+      <h1><%= item.name %></h1>
+    </div>
+    <% if (error) { %><div class="alert alert-error" role="alert"><%= error %> Nothing was saved yet. If you chose a logo, please choose it again.</div><% } %>
+    <form class="form panel" method="post" action="/admin/partners/<%= item.id %>" enctype="multipart/form-data">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <%- include('_partner-fields', { v: values, current: item.logo_key }) %>
+      <div><button class="btn" type="submit">Save changes</button></div>
+    </form>
+  </div>
+</div>

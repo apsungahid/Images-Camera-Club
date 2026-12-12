@@ -39,22 +39,57 @@ module.exports = function photoRoutes({ db, config }) {
     for (const id of ids) add.run(photoId, id);
   }
 
+  // Search: every word must appear in the title, caption or one of the photo's categories.
+  const words = (q) => String(q || '').toLowerCase().split(/\s+/).filter(Boolean).slice(0, 10);
+  const SORTS = {
+    newest: (a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id,
+    oldest: (a, b) => a.created_at.localeCompare(b.created_at) || a.id - b.id,
+    title: (a, b) => a.title.localeCompare(b.title, 'en', { sensitivity: 'base' }),
+  };
+
   function renderPage(req, res, { status = 200, error = null, values = {} } = {}) {
-    const photos = db.prepare(`
-      SELECT p.*, c.name AS main_category,
-        (SELECT GROUP_CONCAT(pc.category_id) FROM photo_categories pc WHERE pc.photo_id = p.id) AS category_ids
-      FROM photos p JOIN categories c ON c.id = p.main_category_id
-      WHERE p.owner_id = ? ORDER BY p.created_at DESC, p.id DESC`).all(req.user.id)
-      .map((p) => ({ ...p, categoryIds: String(p.category_ids || '').split(',').map(Number), exposure: exposureLine({ ...p, show_exif: 1 }) }));
+    const categories = allCategories(db);
+    const nameOf = new Map(categories.map((c) => [c.id, c.name]));
+    const all = db.prepare(`
+      SELECT p.*, (SELECT GROUP_CONCAT(pc.category_id) FROM photo_categories pc WHERE pc.photo_id = p.id) AS category_ids
+      FROM photos p WHERE p.owner_id = ?`).all(req.user.id)
+      .map((p) => {
+        const categoryIds = String(p.category_ids || '').split(',').map(Number).filter(Boolean);
+        // Main category first, then the others alphabetically.
+        const cats = [p.main_category_id, ...categoryIds.filter((id) => id !== p.main_category_id)
+          .sort((x, y) => String(nameOf.get(x)).localeCompare(String(nameOf.get(y))))].filter((id) => nameOf.has(id));
+        return {
+          ...p,
+          categoryIds,
+          categoryNames: cats.map((id) => nameOf.get(id)),
+          exposure: exposureLine({ ...p, show_exif: 1 }),
+          searchText: [p.title, p.caption || '', ...cats.map((id) => nameOf.get(id))].join(' ').toLowerCase(),
+        };
+      });
+
+    const q = String(req.query.q || '').trim().slice(0, 100);
+    const cat = Number(req.query.cat) || null;
+    const sort = Object.hasOwn(SORTS, req.query.sort) ? req.query.sort : 'newest';
+    const want = words(q);
+    // Every photo is sent; those that do not match are hidden, so the search can widen as you type.
+    const photos = all
+      .map((p) => ({ ...p, match: want.every((w) => p.searchText.includes(w)) && (!cat || p.categoryIds.includes(cat)) }))
+      .sort(SORTS[sort]);
+    const editId = Number(req.query.edit) || null;
+
     res.status(status).render('pages/my-photos', {
       title: 'Your photos',
       photos,
-      categories: allCategories(db),
+      shown: photos.filter((p) => p.match).length,
+      total: all.length,
+      editing: editId ? all.find((p) => p.id === editId) || null : null,
+      categories,
+      usedCategories: categories.filter((c) => all.some((p) => p.categoryIds.includes(c.id))),
+      search: { q, cat, sort },
       limit: config.photoLimit,
       watermark: config.watermark,
       error,
       values,
-      editId: Number(req.query.edit) || null,
     });
   }
 
@@ -146,7 +181,7 @@ module.exports = function photoRoutes({ db, config }) {
       setCategories(photo.id, ids);
     })();
     req.flash('success', 'The photo has been updated.');
-    return res.redirect('/account/photos');
+    return res.redirect(`/account/photos#photo-${photo.id}`);
   });
 
   router.post('/account/photos/:id/delete', (req, res) => {

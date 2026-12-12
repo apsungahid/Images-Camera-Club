@@ -97,7 +97,9 @@ document.querySelectorAll('[data-slider]').forEach((track) => {
   const grid = document.querySelector('[data-lightbox]');
   const box = document.querySelector('.lightbox');
   if (!grid || !box) return;
-  const tiles = [...grid.querySelectorAll('.photo-tile')];
+  // Only the tiles currently shown (a search on "Your photos" may hide some).
+  let tiles = [];
+  const visibleTiles = () => [...grid.querySelectorAll('.photo-tile')].filter((t) => !t.closest('[hidden]'));
   const img = box.querySelector('img');
   const title = box.querySelector('.title');
   const by = box.querySelector('.by');
@@ -137,7 +139,8 @@ document.querySelectorAll('[data-slider]').forEach((track) => {
     const t = e.target.closest('.photo-tile');
     if (!t) return;
     e.preventDefault();
-    open(Number(t.dataset.index));
+    tiles = visibleTiles();
+    open(tiles.indexOf(t));
   });
   box.querySelector('.lightbox-close').addEventListener('click', close);
   box.querySelector('.prev').addEventListener('click', () => show(index - 1));
@@ -280,3 +283,122 @@ document.addEventListener('change', (e) => {
   };
   reader.readAsDataURL(file);
 });
+
+// Leaving the site: links to other websites first show a short note with Proceed and Cancel.
+// The Proceed button fills like a progress bar; when it is full (5 seconds) the visitor is
+// taken there. Cancel, Escape or a click outside the card stays on the site.
+(() => {
+  const dialog = document.querySelector('[data-leave-dialog]');
+  if (!dialog || typeof dialog.showModal !== 'function') return;
+  const SECONDS = 5;
+  const go = dialog.querySelector('[data-leave-go]');
+  const fill = dialog.querySelector('.leave-fill');
+  const count = dialog.querySelector('[data-leave-count]');
+  const logoBox = dialog.querySelector('[data-leave-logo]');
+  let target = null;
+  let timer = null;
+  let ticker = null;
+
+  const stop = () => { clearTimeout(timer); clearInterval(ticker); timer = null; ticker = null; };
+  const leave = () => { stop(); if (target) window.location.assign(target); };
+
+  const open = (link) => {
+    const url = new URL(link.href);
+    target = url.href;
+    const host = url.hostname.replace(/^www\./, '');
+    dialog.querySelector('[data-leave-name]').textContent = link.dataset.leaveName || host;
+    dialog.querySelector('[data-leave-host]').textContent = host;
+    logoBox.hidden = !link.dataset.leaveLogo;
+    if (link.dataset.leaveLogo) logoBox.querySelector('img').src = link.dataset.leaveLogo;
+
+    // Restart the fill animation from empty.
+    fill.style.animation = 'none';
+    void fill.offsetWidth; // eslint-disable-line no-void
+    fill.style.animation = '';
+    dialog.style.setProperty('--leave-seconds', `${SECONDS}s`);
+    let left = SECONDS;
+    count.textContent = left;
+    dialog.showModal();
+    go.focus();
+    ticker = setInterval(() => { left = Math.max(0, left - 1); count.textContent = left; }, 1000);
+    timer = setTimeout(leave, SECONDS * 1000);
+  };
+
+  const isExternal = (a) => {
+    if (!a.href || a.target === '_blank' || a.hasAttribute('download') || a.dataset.noLeave !== undefined) return false;
+    try {
+      const url = new URL(a.href, location.href);
+      return /^https?:$/.test(url.protocol) && url.hostname !== location.hostname;
+    } catch { return false; }
+  };
+
+  document.addEventListener('click', (e) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const a = e.target.closest('a[href]');
+    if (!a || !(a.dataset.leave !== undefined || isExternal(a))) return;
+    e.preventDefault();
+    open(a);
+  });
+  go.addEventListener('click', leave);
+  dialog.querySelector('[data-leave-cancel]').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
+  dialog.addEventListener('close', stop);
+  // Coming back with the browser's Back button: do not leave again from a stale page.
+  window.addEventListener('pageshow', (e) => { if (e.persisted && dialog.open) dialog.close(); });
+})();
+
+// "Your photos": search, category filter and sort update the grid as you type.
+// Same rules as the server: every word must appear in the title, caption or a category.
+(() => {
+  const form = document.querySelector('[data-photo-search]');
+  const grid = document.querySelector('[data-photo-grid]');
+  if (!form || !grid) return;
+  const cards = [...grid.children];
+  const total = cards.length;
+  const count = document.querySelector('[data-photo-count]');
+  const empty = document.querySelector('[data-photo-empty]');
+  const q = form.elements.q;
+  const cat = form.elements.cat;
+  const sort = form.elements.sort;
+  form.querySelector('[data-search-submit]').hidden = true;
+
+  const compare = {
+    newest: (a, b) => b.dataset.created.localeCompare(a.dataset.created) || b.dataset.id - a.dataset.id,
+    oldest: (a, b) => a.dataset.created.localeCompare(b.dataset.created) || a.dataset.id - b.dataset.id,
+    title: (a, b) => a.dataset.title.localeCompare(b.dataset.title),
+  };
+
+  const apply = () => {
+    const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const c = cat.value;
+    let shown = 0;
+    cards.forEach((card) => {
+      const ok = words.every((w) => card.dataset.search.includes(w)) && (!c || card.dataset.cats.split(',').includes(c));
+      card.hidden = !ok;
+      if (ok) shown += 1;
+    });
+    [...cards].sort(compare[sort.value] || compare.newest).forEach((card) => grid.append(card));
+    count.textContent = shown === total ? `${total} photo${total === 1 ? '' : 's'}` : `Showing ${shown} of ${total} photos`;
+    empty.hidden = shown > 0;
+    // Keep the address in step, so a reload or the Back button shows the same results.
+    const params = new URLSearchParams();
+    if (q.value.trim()) params.set('q', q.value.trim());
+    if (c) params.set('cat', c);
+    if (sort.value !== 'newest') params.set('sort', sort.value);
+    history.replaceState(null, '', `${location.pathname}${params.size ? `?${params}` : ''}${location.hash}`);
+  };
+
+  q.addEventListener('input', apply);
+  cat.addEventListener('change', apply);
+  sort.addEventListener('change', apply);
+  form.addEventListener('submit', (e) => { e.preventDefault(); apply(); });
+  q.addEventListener('keydown', (e) => { if (e.key === 'Escape' && q.value) { q.value = ''; apply(); } });
+  document.querySelector('[data-search-clear]')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    q.value = '';
+    cat.value = '';
+    apply();
+    q.focus();
+  });
+  apply();
+})();

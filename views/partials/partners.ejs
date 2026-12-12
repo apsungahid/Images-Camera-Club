@@ -1,0 +1,31 @@
+<%# Sponsors and partners on the homepage. Hidden when there are none. Locals: partners %>
+<% const groups = [['sponsor', 'Our sponsors', 'With thanks to the businesses that support the club.'], ['partner', 'Our partners', 'Organisations we work and shoot with.']]
+     .map(([kind, title, text]) => ({ kind, title, text, items: partners.filter((p) => p.kind === kind) })).filter((g) => g.items.length); %>
+<% if (groups.length) { %>
+<section class="section partners-band" aria-labelledby="partners-title">
+  <div class="wrap">
+    <h2 class="visually-hidden" id="partners-title">Partners and sponsors</h2>
+    <% groups.forEach((g) => { %>
+      <div class="partner-group">
+        <div class="partner-group-head">
+          <p class="eyebrow"><%= g.title %></p>
+          <p class="muted small"><%= g.text %></p>
+        </div>
+        <ul class="partner-logos<%= g.kind === 'sponsor' ? ' is-sponsors' : '' %>">
+          <% g.items.forEach((p) => { %>
+            <li>
+              <% if (p.url) { %>
+                <a class="partner-logo" href="<%= p.url %>" data-leave data-leave-name="<%= p.name %>" data-leave-logo="/media/<%= p.logo_key %>" rel="noopener" title="<%= p.name %>">
+                  <img src="/media/<%= p.logo_key %>" alt="<%= p.name %>" loading="lazy">
+                </a>
+              <% } else { %>
+                <span class="partner-logo" title="<%= p.name %>"><img src="/media/<%= p.logo_key %>" alt="<%= p.name %>" loading="lazy"></span>
+              <% } %>
+            </li>
+          <% }) %>
+        </ul>
+      </div>
+    <% }) %>
+  </div>
+</section>
+<% } %>

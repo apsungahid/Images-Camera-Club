@@ -1,4 +1,4 @@
-<% const used = photos.length; const full = used >= limit; %>
+<% const used = total; const full = used >= limit; %>
 <section class="page-head">
   <div class="wrap">
     <p class="eyebrow"><a class="plain" href="/account">&larr; Your account</a></p>
@@ -68,58 +68,98 @@
       </details>
     <% } %>
 
-    <% if (photos.length) { %>
-      <div class="my-photos">
-        <% photos.forEach((p) => { %>
-          <article class="my-photo">
-            <img src="/media/<%= p.thumb_key %>" alt="<%= p.title %>" loading="lazy" width="<%= p.width %>" height="<%= p.height %>">
-            <% if (editId === p.id) { %>
-              <form class="form my-photo-body" method="post" action="/account/photos/<%= p.id %>">
-                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                <div class="field"><label for="t-<%= p.id %>">Title</label><input id="t-<%= p.id %>" name="title" type="text" maxlength="120" required value="<%= p.title %>"></div>
-                <div class="field">
-                  <label for="m-<%= p.id %>">Main category</label>
-                  <select id="m-<%= p.id %>" name="main_category_id" required>
-                    <% categories.forEach((c) => { %><option value="<%= c.id %>" <%= p.main_category_id === c.id ? 'selected' : '' %>><%= c.name %></option><% }) %>
-                  </select>
-                </div>
-                <fieldset class="field checks">
-                  <legend class="label">Also show in</legend>
-                  <div class="check-grid">
-                    <% categories.forEach((c) => { %>
-                      <label class="check"><input type="checkbox" name="categories" value="<%= c.id %>" <%= p.categoryIds.includes(c.id) && c.id !== p.main_category_id ? 'checked' : '' %>> <%= c.name %></label>
-                    <% }) %>
-                  </div>
-                </fieldset>
-                <fieldset class="field checks">
-                  <legend class="label">Camera details</legend>
-                  <div class="row-3">
-                    <div class="field"><label for="ap-<%= p.id %>" class="sub">Aperture</label><input id="ap-<%= p.id %>" name="aperture" type="text" inputmode="decimal" placeholder="f/2.8" value="<%= camera.formatAperture(p.aperture) || '' %>"></div>
-                    <div class="field"><label for="sh-<%= p.id %>" class="sub">Shutter</label><input id="sh-<%= p.id %>" name="exposure_time" type="text" placeholder="1/250" value="<%= (camera.formatShutter(p.exposure_time) || '').replace(/s$/, '') %>"></div>
-                    <div class="field"><label for="iso-<%= p.id %>" class="sub">ISO</label><input id="iso-<%= p.id %>" name="iso" type="text" inputmode="numeric" placeholder="400" value="<%= p.iso || '' %>"></div>
-                  </div>
-                  <label class="check"><input type="checkbox" name="show_exif" value="1" <%= p.show_exif ? 'checked' : '' %>> Show camera details in the gallery</label>
-                </fieldset>
-                <div class="field"><label for="c-<%= p.id %>">Caption</label><textarea id="c-<%= p.id %>" name="caption" rows="3" maxlength="1000"><%= p.caption || '' %></textarea></div>
-                <div class="inline-form"><button class="btn btn-sm" type="submit">Save</button><a class="btn btn-ghost btn-sm" href="/account/photos">Cancel</a></div>
-              </form>
-            <% } else { %>
-              <div class="my-photo-body">
-                <strong><%= p.title %></strong>
-                <span class="small camera-line"><% if (p.exposure) { %><%= p.exposure %> <span class="muted">· <%= p.show_exif ? 'shown' : 'hidden' %></span><% } else { %><span class="muted">No camera details</span><% } %></span>
-                <span class="muted small"><%= categories.filter((c) => p.categoryIds.includes(c.id)).map((c) => c.id === p.main_category_id ? `${c.name} (main)` : c.name).join(' · ') %></span>
-                <div class="inline-form">
-                  <a class="btn btn-ghost btn-sm" href="/account/photos?edit=<%= p.id %>">Edit</a>
-                  <form method="post" action="/account/photos/<%= p.id %>/delete" data-confirm="Delete “<%= p.title %>”? It will be removed from the gallery. This cannot be undone.">
-                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                    <button class="btn btn-danger btn-sm" type="submit">Delete</button>
-                  </form>
-                </div>
+    <% if (editing) { const p = editing; %>
+      <%# Editing one photo: a wide panel with the picture beside the form. %>
+      <section class="panel edit-photo" id="edit" aria-labelledby="edit-title">
+        <div class="edit-photo-media"><img src="/media/<%= p.thumb_key %>" alt="<%= p.title %>"></div>
+        <form class="form" method="post" action="/account/photos/<%= p.id %>">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <h2 id="edit-title">Edit photo</h2>
+          <div class="field"><label for="t-<%= p.id %>">Title</label><input id="t-<%= p.id %>" name="title" type="text" maxlength="120" required value="<%= p.title %>"></div>
+          <div class="field">
+            <label for="m-<%= p.id %>">Main category</label>
+            <select id="m-<%= p.id %>" name="main_category_id" required>
+              <% categories.forEach((c) => { %><option value="<%= c.id %>" <%= p.main_category_id === c.id ? 'selected' : '' %>><%= c.name %></option><% }) %>
+            </select>
+          </div>
+          <fieldset class="field checks">
+            <legend class="label">Also show in</legend>
+            <div class="check-grid">
+              <% categories.forEach((c) => { %>
+                <label class="check"><input type="checkbox" name="categories" value="<%= c.id %>" <%= p.categoryIds.includes(c.id) && c.id !== p.main_category_id ? 'checked' : '' %>> <%= c.name %></label>
+              <% }) %>
+            </div>
+          </fieldset>
+          <div class="field"><label for="c-<%= p.id %>">Caption</label><textarea id="c-<%= p.id %>" name="caption" rows="3" maxlength="1000"><%= p.caption || '' %></textarea></div>
+          <fieldset class="field checks">
+            <legend class="label">Camera details</legend>
+            <div class="row-3">
+              <div class="field"><label for="ap-<%= p.id %>" class="sub">Aperture</label><input id="ap-<%= p.id %>" name="aperture" type="text" inputmode="decimal" placeholder="f/2.8" value="<%= camera.formatAperture(p.aperture) || '' %>"></div>
+              <div class="field"><label for="sh-<%= p.id %>" class="sub">Shutter</label><input id="sh-<%= p.id %>" name="exposure_time" type="text" placeholder="1/250" value="<%= (camera.formatShutter(p.exposure_time) || '').replace(/s$/, '') %>"></div>
+              <div class="field"><label for="iso-<%= p.id %>" class="sub">ISO</label><input id="iso-<%= p.id %>" name="iso" type="text" inputmode="numeric" placeholder="400" value="<%= p.iso || '' %>"></div>
+            </div>
+            <label class="check"><input type="checkbox" name="show_exif" value="1" <%= p.show_exif ? 'checked' : '' %>> Show camera details in the gallery</label>
+          </fieldset>
+          <div class="inline-form"><button class="btn" type="submit">Save changes</button><a class="btn btn-ghost" href="/account/photos#photo-<%= p.id %>">Cancel</a></div>
+        </form>
+      </section>
+    <% } %>
+
+    <% if (total) { %>
+      <%# Search and filters. Works without the script (Search button); with it, results update as you type. %>
+      <form class="photo-tools" method="get" action="/account/photos" role="search" data-photo-search>
+        <div class="photo-search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5" stroke-linecap="round"/></svg>
+          <input type="search" name="q" value="<%= search.q %>" placeholder="Search title, caption or category" aria-label="Search your photos" autocomplete="off">
+        </div>
+        <select name="cat" aria-label="Category">
+          <option value="">All categories</option>
+          <% usedCategories.forEach((c) => { %><option value="<%= c.id %>" <%= search.cat === c.id ? 'selected' : '' %>><%= c.name %></option><% }) %>
+        </select>
+        <select name="sort" aria-label="Sort">
+          <option value="newest" <%= search.sort === 'newest' ? 'selected' : '' %>>Newest first</option>
+          <option value="oldest" <%= search.sort === 'oldest' ? 'selected' : '' %>>Oldest first</option>
+          <option value="title" <%= search.sort === 'title' ? 'selected' : '' %>>Title A–Z</option>
+        </select>
+        <button class="btn btn-ghost btn-sm" type="submit" data-search-submit>Search</button>
+      </form>
+      <p class="photo-count muted small" aria-live="polite" data-photo-count>
+        <%= shown === total ? `${total} photo${total === 1 ? '' : 's'}` : `Showing ${shown} of ${total} photos` %>
+      </p>
+
+      <div class="my-photos" data-lightbox data-photo-grid>
+        <% photos.forEach((p, i) => { %>
+          <article class="my-photo<%= editing && editing.id === p.id ? ' is-editing' : '' %>" id="photo-<%= p.id %>" <%= p.match ? '' : 'hidden' %>
+            data-search="<%= p.searchText %>" data-cats="<%= p.categoryIds.join(',') %>" data-created="<%= p.created_at %>" data-id="<%= p.id %>" data-title="<%= p.title.toLowerCase() %>">
+            <a class="photo-tile my-photo-frame" href="/media/<%= p.display_key %>" data-index="<%= i %>" data-title="<%= p.title %>" data-by="<%= user.display_name %>" data-caption="<%= p.caption || '' %>" data-exposure="<%= p.show_exif ? p.exposure : '' %>" aria-label="View “<%= p.title %>” larger">
+              <img src="/media/<%= p.thumb_key %>" alt="<%= p.title %>" loading="lazy">
+            </a>
+            <div class="my-photo-body">
+              <h3><%= p.title %></h3>
+              <div class="chips">
+                <% p.categoryNames.forEach((name, n) => { %><span class="chip<%= n === 0 ? ' chip-main' : '' %>"<%- n === 0 ? ' title="Main category"' : '' %>><%= name %></span><% }) %>
               </div>
-            <% } %>
+              <% if (p.caption) { %><p class="my-photo-caption"><%= p.caption %></p><% } %>
+              <p class="my-photo-meta small">
+                <% if (p.exposure) { %><span><%= p.exposure %></span><span class="muted"><%= p.show_exif ? 'shown' : 'hidden' %></span><% } else { %><span class="muted">No camera details</span><% } %>
+              </p>
+              <p class="my-photo-date">Uploaded <%= fmt.postedOn(p.created_at) %></p>
+              <div class="my-photo-actions">
+                <a class="btn btn-ghost btn-sm" href="/account/photos?edit=<%= p.id %>#edit">Edit</a>
+                <form method="post" action="/account/photos/<%= p.id %>/delete" data-confirm="Delete “<%= p.title %>”? It will be removed from the gallery. This cannot be undone.">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <button class="btn btn-danger btn-sm" type="submit">Delete</button>
+                </form>
+              </div>
+            </div>
           </article>
         <% }) %>
       </div>
+      <div class="empty-state small-empty" data-photo-empty <%= shown ? 'hidden' : '' %>>
+        <h3>No photos match</h3>
+        <p>Try another word, or <a href="/account/photos" data-search-clear>show all your photos</a>.</p>
+      </div>
+      <%- include('../partials/lightbox') %>
     <% } %>
   </div>
 </section>

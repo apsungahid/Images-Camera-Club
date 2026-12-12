@@ -1,0 +1,26 @@
+<%# Locals: v (values), current (logo key or null) %>
+<div class="row">
+  <div class="field"><label for="p-name">Name</label><input id="p-name" name="name" type="text" maxlength="100" required value="<%= v.name || '' %>" placeholder="e.g. Cebu Camera Center"></div>
+  <div class="field">
+    <label for="p-kind">Show as</label>
+    <select id="p-kind" name="kind"><option value="sponsor" <%= v.kind === 'sponsor' ? 'selected' : '' %>>Sponsor</option><option value="partner" <%= v.kind !== 'sponsor' ? 'selected' : '' %>>Partner</option></select>
+  </div>
+</div>
+<div class="field">
+  <label for="p-url">Link <span class="opt">optional</span></label>
+  <input id="p-url" name="url" type="text" maxlength="300" value="<%= v.url || '' %>" placeholder="https://www.facebook.com/theirpage or their website">
+  <span class="hint">Where their logo takes visitors. They are shown a short “leaving our website” note first.</span>
+</div>
+<div class="field image-field">
+  <span class="label">Logo<%- current ? ' <span class="opt">choose a file only to replace it</span>' : '' %></span>
+  <div class="image-field-body">
+    <div class="logo-preview<%= current ? '' : ' is-empty' %>" data-image-preview>
+      <% if (current) { %><img src="/media/<%= current %>" alt="Current logo"><% } else { %><span>No logo</span><% } %>
+    </div>
+    <div class="image-field-controls">
+      <input type="file" name="logo" accept="image/png,image/svg+xml,image/webp,image/jpeg" data-image-input <%= current ? '' : 'required' %>>
+      <span class="hint">PNG with a transparent background or SVG looks best; JPEG works too. Up to 10 MB. Empty margins are trimmed automatically.</span>
+    </div>
+  </div>
+</div>
+<label class="check"><input type="checkbox" name="visible" value="1" <%= v.visible === undefined || v.visible === '1' || v.visible === 1 ? 'checked' : '' %>> Show on the homepage</label>

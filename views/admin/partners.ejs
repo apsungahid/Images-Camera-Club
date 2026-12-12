@@ -1,0 +1,51 @@
+<div class="wrap admin">
+  <%- include('_nav') %>
+  <div class="admin-main stack">
+    <div>
+      <p class="eyebrow">Administration</p>
+      <h1>Partners &amp; sponsors</h1>
+      <p class="muted">Shown near the bottom of the homepage: sponsors first, then partners, in the order below. The section is hidden while there are none to show.</p>
+    </div>
+
+    <% if (error) { %><div class="alert alert-error" role="alert"><%= error %> Nothing was saved yet. If you chose a logo, please choose it again.</div><% } %>
+
+    <details class="panel" <%= items.length && !error ? '' : 'open' %>>
+      <summary>Add a partner or sponsor</summary>
+      <form class="form" method="post" action="/admin/partners" enctype="multipart/form-data">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <%- include('_partner-fields', { v: values || { kind: 'sponsor' }, current: null }) %>
+        <div><button class="btn" type="submit">Add</button></div>
+      </form>
+    </details>
+
+    <% [['sponsor', 'Sponsors'], ['partner', 'Partners']].forEach(([kind, heading]) => { const rows = items.filter((p) => p.kind === kind); %>
+      <div class="stack-sm">
+        <h2 class="list-head"><%= heading %> <span class="muted small"><%= rows.length %></span></h2>
+        <div class="table-wrap">
+          <table>
+            <tbody>
+              <% if (!rows.length) { %><tr><td class="muted">None yet.</td></tr><% } %>
+              <% rows.forEach((p, i) => { %>
+                <tr class="<%= p.visible ? '' : 'is-hidden' %>">
+                  <td class="partner-cell">
+                    <span class="logo-chip"><% if (p.logo_key) { %><img src="/media/<%= p.logo_key %>" alt=""><% } %></span>
+                    <span><a href="/admin/partners/<%= p.id %>"><strong><%= p.name %></strong></a>
+                      <% if (!p.visible) { %> <span class="state">Hidden</span><% } %>
+                      <br><span class="muted small"><%= p.url ? p.url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '') : 'No link' %></span></span>
+                  </td>
+                  <td class="actions">
+                    <form method="post" action="/admin/partners/<%= p.id %>/move"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="dir" value="up"><button class="btn btn-ghost btn-sm" type="submit" <%= i === 0 ? 'disabled' : '' %> aria-label="Move <%= p.name %> up">&uarr;</button></form>
+                    <form method="post" action="/admin/partners/<%= p.id %>/move"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="dir" value="down"><button class="btn btn-ghost btn-sm" type="submit" <%= i === rows.length - 1 ? 'disabled' : '' %> aria-label="Move <%= p.name %> down">&darr;</button></form>
+                    <form method="post" action="/admin/partners/<%= p.id %>/visible"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-ghost btn-sm" type="submit"><%= p.visible ? 'Hide' : 'Show' %></button></form>
+                    <a class="btn btn-ghost btn-sm" href="/admin/partners/<%= p.id %>">Edit</a>
+                    <form method="post" action="/admin/partners/<%= p.id %>/delete" data-confirm="Remove <%= p.name %> and its logo? This cannot be undone."><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-danger btn-sm" type="submit">Delete</button></form>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    <% }) %>
+  </div>
+</div>

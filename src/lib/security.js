@@ -19,7 +19,7 @@ function csrfRefused(res) {
 // (see acceptUpload). Multipart is accepted only on the paths listed here, which must use it.
 const UPLOAD_PATHS = [
   /^\/account\/photos$/,
-  /^\/admin\/(announcements|events)(\/\d+)?$/,
+  /^\/admin\/(announcements|events|partners)(\/\d+)?$/,
 ];
 
 function csrf(req, res, next) {

@@ -126,6 +126,37 @@ function processPostImage(buffer, { uploadsDir }) {
   });
 }
 
+// A partner's or sponsor's logo: transparency kept, at most 800×400, metadata removed.
+// SVG logos are drawn once into a picture (the SVG file itself is never served).
+const LOGO_ACCEPTED = new Set([...ACCEPTED, 'svg', 'gif']);
+function processLogo(buffer, { uploadsDir }) {
+  return enqueue(async () => {
+    let meta;
+    try {
+      meta = await sharp(buffer, { limitInputPixels: 120e6, density: 300 }).metadata();
+    } catch {
+      throw new ImageError('That file is not an image we can read. Please upload a PNG, SVG, JPEG or WebP logo.');
+    }
+    if (!LOGO_ACCEPTED.has(meta.format)) throw new ImageError('Please upload a PNG, SVG, JPEG or WebP logo.');
+    if (Math.max(meta.width || 0, meta.height || 0) < 120) {
+      throw new ImageError(`The logo is too small (${meta.width}×${meta.height}). Please use one at least 120px wide.`);
+    }
+    const dir = path.join(uploadsDir, 'logos');
+    fs.mkdirSync(dir, { recursive: true });
+    const key = `logos/${crypto.randomBytes(12).toString('hex')}.webp`;
+    // Empty margins around the logo are trimmed so all logos sit at a similar size.
+    const out = (trim) => {
+      let img = sharp(buffer, { limitInputPixels: 120e6, density: 300 }).rotate();
+      if (trim) img = img.trim({ threshold: 12 });
+      return img.resize({ width: 800, height: 400, fit: 'inside', withoutEnlargement: true })
+        .webp({ quality: 90, alphaQuality: 100 })
+        .toFile(path.join(uploadsDir, key));
+    };
+    await out(true).catch(() => out(false));
+    return key;
+  });
+}
+
 function removeFiles(uploadsDir, keys) {
   for (const key of keys) {
     if (!key || key.includes('..')) continue;
@@ -133,4 +164,4 @@ function removeFiles(uploadsDir, keys) {
   }
 }
 
-module.exports = { processUpload, processPostImage, removeFiles, ImageError, DISPLAY_MAX, THUMB_MAX, MIN_LONG_EDGE };
+module.exports = { processUpload, processPostImage, processLogo, removeFiles, ImageError, DISPLAY_MAX, THUMB_MAX, MIN_LONG_EDGE };

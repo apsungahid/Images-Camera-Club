@@ -1,0 +1,17 @@
+<%# Shown when a visitor follows a link to another website (see site.js). %>
+<dialog class="leave" data-leave-dialog aria-labelledby="leave-title" aria-describedby="leave-text">
+  <div class="leave-card">
+    <div class="leave-logo" data-leave-logo hidden><img src="" alt=""></div>
+    <p class="eyebrow">Thank you for visiting</p>
+    <h2 id="leave-title">You’re on your way to <span data-leave-name>another website</span></h2>
+    <p class="leave-text" id="leave-text">This link takes you to <strong data-leave-host></strong>, outside the <%= site.fullName %> website. Come back any time for new photographs and club news.</p>
+    <div class="leave-actions">
+      <button class="btn leave-go" type="button" data-leave-go>
+        <span class="leave-fill" aria-hidden="true"></span>
+        <span class="leave-label">Proceed</span>
+      </button>
+      <button class="btn btn-ghost" type="button" data-leave-cancel>Cancel</button>
+    </div>
+    <p class="leave-hint" aria-live="polite">Continuing automatically in <span data-leave-count>5</span>s</p>
+  </div>
+</dialog>

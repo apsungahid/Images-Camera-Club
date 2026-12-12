@@ -100,6 +100,7 @@ function createApp({ db, config }) {
   app.use(require('./routes/member-forms')({ db }));
   app.use('/admin', require('./routes/admin-members')({ db }));
   app.use('/admin', require('./routes/admin-forms')({ db }));
+  app.use('/admin', require('./routes/admin-partners')({ db, config }));
   app.use('/admin', require('./routes/admin')({ db, config }));
 
   app.use((req, res) => {

@@ -32,6 +32,7 @@ module.exports = function publicRoutes({ db }) {
       featured: photoQuery(vis, 'AND p.featured = 1', 9),
       events: upcomingEvents(vis, 3),
       announcements: latestAnnouncements(vis, 3),
+      partners: db.prepare("SELECT id, name, kind, url, logo_key FROM partners WHERE visible = 1 AND logo_key IS NOT NULL ORDER BY position, id").all(),
       memberCount: db.prepare("SELECT COUNT(*) FROM users WHERE status = 'active'").pluck().get(),
     });
   });
