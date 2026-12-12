@@ -1063,7 +1063,7 @@ dialog.leave[open] .leave-fill { animation: leave-progress var(--leave-seconds, 
 .lightbox-figure .place[hidden] { display: none; }
 
 /* ================= Photo map (About page) ================= */
-.photo-map-section { border-top: 1px solid var(--line); }
+.photo-map-section, .section + .photo-map-section { border-top: 1px solid var(--line); padding-top: clamp(48px, 7vw, 88px); }
 .photo-map-head { max-width: 60ch; margin-bottom: 28px; }
 .photo-map-head h2 { margin: 0 0 8px; }
 .photo-map-head p { margin: 0; }
