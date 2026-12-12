@@ -1,0 +1,14 @@
+<%# Picture for an announcement or activity. Locals: current (image key or null). %>
+<div class="field image-field">
+  <span class="label">Picture <span class="opt">optional</span></span>
+  <div class="image-field-body">
+    <div class="image-field-preview<%= current ? '' : ' is-empty' %>" data-image-preview>
+      <% if (current) { %><img src="/media/<%= current %>" alt="Current picture"><% } else { %><span>No picture</span><% } %>
+    </div>
+    <div class="image-field-controls">
+      <input type="file" name="image" accept="image/jpeg,image/png,image/webp" data-image-input>
+      <span class="hint">A poster, the venue, or a photo from a past activity. JPEG, PNG or WebP, up to 15 MB; landscape pictures fit best. It is resized and its location data removed.</span>
+      <% if (current) { %><label class="check"><input type="checkbox" name="remove_image" value="1"> Remove the current picture</label><% } %>
+    </div>
+  </div>
+</div>

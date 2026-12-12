@@ -8,13 +8,16 @@
 <section class="section flush-top">
   <div class="wrap">
     <% if (upcoming.length) { %>
-      <ul class="event-list"><% upcoming.forEach((ev) => { %><%- include('../partials/event', { ev, showDesc: true }) %><% }) %></ul>
+      <% let month = null; upcoming.forEach((ev) => { const m = fmt.monthYear(ev.starts_at); if (m !== month) { if (month) { %></ul><% } month = m; %>
+        <h2 class="month-head"><%= m %></h2>
+        <ul class="post-list">
+      <% } %><%- include('../partials/event-row', { ev, full: true }) %><% }) %></ul>
     <% } else { %>
       <div class="empty-state"><h3>Nothing scheduled yet</h3><p>The next activities will be posted here soon.</p></div>
     <% } %>
     <% if (past.length) { %>
       <h2 class="past-head">Past activities</h2>
-      <ul class="event-list past"><% past.forEach((ev) => { %><%- include('../partials/event', { ev, showDesc: false }) %><% }) %></ul>
+      <ul class="post-list past"><% past.forEach((ev) => { %><%- include('../partials/event-row', { ev, full: false }) %><% }) %></ul>
     <% } %>
   </div>
 </section>

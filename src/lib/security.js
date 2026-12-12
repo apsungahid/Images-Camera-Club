@@ -17,7 +17,10 @@ function csrfRefused(res) {
 // CSRF: one random token per session, required on every non-GET request.
 // File-upload forms (multipart) are read later by the upload handler, so their check runs there
 // (see acceptUpload). Multipart is accepted only on the paths listed here, which must use it.
-const UPLOAD_PATHS = new Set(['/account/photos']);
+const UPLOAD_PATHS = [
+  /^\/account\/photos$/,
+  /^\/admin\/(announcements|events)(\/\d+)?$/,
+];
 
 function csrf(req, res, next) {
   if (!req.session.csrf) req.session.csrf = crypto.randomBytes(24).toString('hex');
@@ -25,7 +28,7 @@ function csrf(req, res, next) {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
   if (req.is('multipart/form-data')) {
     // Browser forms with a file: checked by acceptUpload once the form is read.
-    if (UPLOAD_PATHS.has(req.path)) return next();
+    if (UPLOAD_PATHS.some((re) => re.test(req.path))) return next();
     // Uploads sent by the site's own scripts carry the token in a header.
     return csrfValid(req) ? next() : csrfRefused(res);
   }

@@ -265,3 +265,18 @@ document.querySelectorAll('[data-year-picker]').forEach((picker) => {
     if (e.key === 'Enter') { e.preventDefault(); range.querySelector('button').click(); }
   });
 });
+
+// Preview a picture chosen for an announcement or activity before it is uploaded.
+document.addEventListener('change', (e) => {
+  const input = e.target.closest('[data-image-input]');
+  if (!input) return;
+  const preview = input.closest('.image-field').querySelector('[data-image-preview]');
+  const file = input.files[0];
+  if (!file || !file.type.startsWith('image/')) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    preview.classList.remove('is-empty');
+    preview.replaceChildren(Object.assign(document.createElement('img'), { src: reader.result, alt: 'Chosen picture' }));
+  };
+  reader.readAsDataURL(file);
+});

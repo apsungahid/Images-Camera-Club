@@ -1,0 +1,22 @@
+<%# One activity as a row: picture (or the date) on the left, details on the right. Locals: ev, full %>
+<li class="post-row<%= ev.image_key ? '' : ' no-image' %>" id="activity-<%= ev.id %>">
+  <div class="post-media">
+    <% if (ev.image_key) { %><img src="/media/<%= ev.image_key %>" alt="" loading="lazy"><% } %>
+    <div class="post-date" aria-hidden="true"><span class="m"><%= fmt.eventMonth(ev.starts_at) %></span><span class="d"><%= fmt.eventDate(ev.starts_at) %></span></div>
+  </div>
+  <div class="post-body">
+    <div class="post-tags">
+      <span class="tag"><%= { photowalk: 'Photo walk', workshop: 'Workshop', meeting: 'Meeting', contest: 'Contest', exhibit: 'Exhibit' }[ev.kind] || 'Activity' %></span>
+      <% if (ev.visibility === 'members') { %><span class="tag tag-members">Members</span><% } %>
+    </div>
+    <h3><%= ev.title %></h3>
+    <dl class="post-facts">
+      <div><dt>When</dt><dd><%= fmt.eventDay(ev.starts_at) %> · <%= fmt.eventTime(ev.starts_at) %><% if (ev.ends_at) { %> – <%= ev.ends_at.slice(0, 10) === ev.starts_at.slice(0, 10) ? fmt.eventTime(ev.ends_at) : `${fmt.eventDay(ev.ends_at)} · ${fmt.eventTime(ev.ends_at)}` %><% } %></dd></div>
+      <% if (ev.location) { %><div><dt>Where</dt><dd><%= ev.location %></dd></div><% } %>
+    </dl>
+    <% if (ev.description) { %>
+      <% if (full) { %><div class="post-text"><%- fmt.paragraphs(ev.description) %></div>
+      <% } else { %><p class="post-text muted"><%= ev.description.length > 200 ? ev.description.slice(0, 200).trim() + '…' : ev.description %></p><% } %>
+    <% } %>
+  </div>
+</li>

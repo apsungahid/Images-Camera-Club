@@ -1,0 +1,16 @@
+<div class="wrap admin">
+  <%- include('_nav') %>
+  <div class="admin-main stack">
+    <div>
+      <p class="eyebrow"><a class="plain" href="/admin/events">&larr; Activities</a></p>
+      <h1>Edit activity</h1>
+      <p class="muted">Times are Cebu time.</p>
+    </div>
+    <% if (error) { %><div class="alert alert-error" role="alert"><%= error %> Nothing was saved yet. Your text is still below; if you chose a picture, please choose it again.</div><% } %>
+    <form class="form panel" method="post" action="/admin/events/<%= item.id %>" enctype="multipart/form-data">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <%- include('_event-fields', { v: values, current: item.image_key }) %>
+      <div><button class="btn" type="submit">Save changes</button></div>
+    </form>
+  </div>
+</div>

@@ -7,30 +7,12 @@
       <p class="muted">Times are Cebu time.</p>
     </div>
 
-    <details class="panel" <%= items.length ? '' : 'open' %>>
+    <% if (error) { %><div class="alert alert-error" role="alert"><%= error %> Nothing was saved yet. Your text is still below; if you chose a picture, please choose it again.</div><% } %>
+    <details class="panel" <%= items.length && !error ? '' : 'open' %>>
       <summary>Add an activity</summary>
-      <form class="form" method="post" action="/admin/events">
+      <form class="form" method="post" action="/admin/events" enctype="multipart/form-data">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-        <div class="field"><label for="title">Title</label><input id="title" name="title" type="text" maxlength="160" required placeholder="e.g. Sunrise photo walk: Fort San Pedro"></div>
-        <div class="row">
-          <div class="field">
-            <label for="kind">Type</label>
-            <select id="kind" name="kind">
-              <option value="photowalk">Photo walk</option><option value="workshop">Workshop</option><option value="meeting">Meeting</option>
-              <option value="contest">Contest</option><option value="exhibit">Exhibit</option><option value="activity">Other activity</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="visibility">Who can see it</label>
-            <select id="visibility" name="visibility"><option value="members">Members only</option><option value="public">Everyone (public)</option></select>
-          </div>
-        </div>
-        <div class="row">
-          <div class="field"><label for="starts_at">Starts</label><input id="starts_at" name="starts_at" type="datetime-local" required></div>
-          <div class="field"><label for="ends_at">Ends</label><input id="ends_at" name="ends_at" type="datetime-local"><span class="hint">Optional.</span></div>
-        </div>
-        <div class="field"><label for="location">Location</label><input id="location" name="location" type="text" maxlength="200"></div>
-        <div class="field"><label for="description">Details</label><textarea id="description" name="description" rows="5" placeholder="What to bring, meeting point, fees…"></textarea></div>
+        <%- include('_event-fields', { v: values || { visibility: 'members', kind: 'photowalk' }, current: null }) %>
         <div><button class="btn" type="submit">Add to schedule</button></div>
       </form>
     </details>
@@ -43,9 +25,10 @@
           <% items.forEach((ev) => { %>
             <tr>
               <td class="small"><%= fmt.eventDay(ev.starts_at) %><br><span class="muted"><%= fmt.eventTime(ev.starts_at) %></span></td>
-              <td><strong><%= ev.title %></strong><br><span class="muted small"><%= ev.kind %><%= ev.location ? ` · ${ev.location}` : '' %></span></td>
+              <td class="post-cell"><%- include('_post-thumb', { key: ev.image_key }) %><span><a href="/admin/events/<%= ev.id %>"><strong><%= ev.title %></strong></a><br><span class="muted small"><%= ev.kind %><%= ev.location ? ` · ${ev.location}` : '' %></span></span></td>
               <td><span class="state <%= ev.visibility === 'members' ? 'state-admin' : 'state-open' %>"><%= ev.visibility === 'members' ? 'Members' : 'Public' %></span></td>
-              <td>
+              <td class="actions">
+                <a class="btn btn-ghost btn-sm" href="/admin/events/<%= ev.id %>">Edit</a>
                 <form method="post" action="/admin/events/<%= ev.id %>/delete" data-confirm="Delete this activity? This cannot be undone.">
                   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                   <button class="btn btn-danger btn-sm" type="submit">Delete</button>

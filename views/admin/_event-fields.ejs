@@ -1,0 +1,20 @@
+<%# Locals: v (values), current (image key) %>
+<% const kinds = [['photowalk', 'Photo walk'], ['workshop', 'Workshop'], ['meeting', 'Meeting'], ['contest', 'Contest'], ['exhibit', 'Exhibit'], ['activity', 'Other activity']]; %>
+<div class="field"><label for="title">Title</label><input id="title" name="title" type="text" maxlength="160" required placeholder="e.g. Sunrise photo walk: Fort San Pedro" value="<%= v.title || '' %>"></div>
+<div class="row">
+  <div class="field">
+    <label for="kind">Type</label>
+    <select id="kind" name="kind"><% kinds.forEach(([k, label]) => { %><option value="<%= k %>" <%= v.kind === k ? 'selected' : '' %>><%= label %></option><% }) %></select>
+  </div>
+  <div class="field">
+    <label for="visibility">Who can see it</label>
+    <select id="visibility" name="visibility"><option value="members" <%= v.visibility !== 'public' ? 'selected' : '' %>>Members only</option><option value="public" <%= v.visibility === 'public' ? 'selected' : '' %>>Everyone (public)</option></select>
+  </div>
+</div>
+<div class="row">
+  <div class="field"><label for="starts_at">Starts</label><input id="starts_at" name="starts_at" type="datetime-local" required value="<%= v.starts_at || '' %>"></div>
+  <div class="field"><label for="ends_at">Ends</label><input id="ends_at" name="ends_at" type="datetime-local" value="<%= v.ends_at || '' %>"><span class="hint">Optional.</span></div>
+</div>
+<div class="field"><label for="location">Location</label><input id="location" name="location" type="text" maxlength="200" value="<%= v.location || '' %>"></div>
+<div class="field"><label for="description">Details</label><textarea id="description" name="description" rows="5" placeholder="What to bring, meeting point, fees…"><%= v.description || '' %></textarea></div>
+<%- include('_image-field', { current }) %>

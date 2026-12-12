@@ -1,9 +1,10 @@
 const express = require('express');
+const multer = require('multer');
 const { z } = require('zod');
-const { requireAdmin } = require('../lib/security');
+const { requireAdmin, acceptUpload } = require('../lib/security');
 const { createAccessCode } = require('../lib/codes');
 const { uniqueSlug } = require('../lib/categories');
-const { removeFiles } = require('../lib/images');
+const { removeFiles, processPostImage, ImageError } = require('../lib/images');
 const { PAGES, FORMAT_HELP, pageContent, savePageContent } = require('../lib/content');
 
 const localDateTime = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, 'Please enter a valid date and time.');
@@ -115,25 +116,92 @@ module.exports = function adminRoutes({ db, config }) {
 
   // Contests & forms (ported from StickyForms): see admin-forms.js
 
-  // ---- Announcements
-  router.get('/announcements', (req, res) => {
-    const items = db.prepare('SELECT * FROM announcements ORDER BY pinned DESC, published_at DESC').all();
-    res.render('admin/announcements', { title: 'Announcements', items });
+  // ---- Announcements and activities: each may have one picture, shown beside the entry.
+  const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024, files: 1, fields: 20 } });
+  const withImage = (to) => acceptUpload(upload, 'image', (req, res, message) => {
+    req.flash('error', message.replace('25 MB', '15 MB'));
+    res.redirect(`/admin${to(req)}`);
   });
 
-  router.post('/announcements', (req, res) => {
-    const parsed = announcementSchema.safeParse(req.body);
-    if (!parsed.success) return fail(req, res, '/announcements', parsed);
-    const d = parsed.data;
-    db.prepare('INSERT INTO announcements (title, body, visibility, pinned, author_id) VALUES (?, ?, ?, ?, ?)')
-      .run(d.title, d.body, d.visibility, d.pinned ? 1 : 0, req.user.id);
-    req.flash('success', 'The announcement has been published.');
-    return back(res, '/announcements');
+  // Saves the entry with its picture: a new upload replaces the old one, or the old one is
+  // removed when asked. On a problem, nothing is saved and the form is shown again as typed.
+  async function savePost(req, res, { table, schema, current, columns, render }) {
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) return render(400, parsed.error.issues[0].message);
+    let newKey = null;
+    if (req.file) {
+      try {
+        newKey = await processPostImage(req.file.buffer, { uploadsDir: config.uploadsDir });
+      } catch (e) {
+        if (e instanceof ImageError) return render(400, e.message);
+        throw e;
+      }
+    }
+    const oldKey = current?.image_key || null;
+    const imageKey = newKey || (req.body.remove_image === '1' ? null : oldKey);
+    const values = { ...columns(parsed.data), image_key: imageKey };
+    const names = Object.keys(values);
+    let rowId;
+    if (current) {
+      db.prepare(`UPDATE ${table} SET ${names.map((n) => `${n} = ?`).join(', ')} WHERE id = ?`).run(...Object.values(values), current.id);
+      rowId = current.id;
+    } else {
+      rowId = db.prepare(`INSERT INTO ${table} (${names.join(', ')}) VALUES (${names.map(() => '?').join(', ')})`).run(...Object.values(values)).lastInsertRowid;
+    }
+    if (oldKey && oldKey !== imageKey) removeFiles(config.uploadsDir, [oldKey]);
+    return rowId;
+  }
+
+  const findAnnouncement = (req) => db.prepare('SELECT * FROM announcements WHERE id = ?').get(id(req));
+  const announcementColumns = (d) => ({ title: d.title, body: d.body, visibility: d.visibility, pinned: d.pinned ? 1 : 0 });
+  const listAnnouncements = (req, res, status = 200, error = null, values = null) => {
+    const items = db.prepare('SELECT * FROM announcements ORDER BY pinned DESC, published_at DESC').all();
+    res.status(status).render('admin/announcements', { title: 'Announcements', items, error, values });
+  };
+
+  router.get('/announcements', (req, res) => listAnnouncements(req, res));
+
+  router.post('/announcements', withImage(() => '/announcements'), async (req, res, next) => {
+    try {
+      const saved = await savePost(req, res, {
+        table: 'announcements', schema: announcementSchema,
+        columns: (d) => ({ ...announcementColumns(d), author_id: req.user.id }),
+        render: (status, error) => listAnnouncements(req, res, status, error, req.body),
+      });
+      if (!saved) return undefined;
+      req.flash('success', 'The announcement has been published.');
+      return back(res, '/announcements');
+    } catch (e) { return next(e); }
+  });
+
+  router.get('/announcements/:id', (req, res, next) => {
+    const item = findAnnouncement(req);
+    if (!item) return next();
+    return res.render('admin/announcement-edit', { title: `Edit: ${item.title}`, item, values: item, error: null });
+  });
+
+  router.post('/announcements/:id', withImage((req) => `/announcements/${id(req)}`), async (req, res, next) => {
+    const item = findAnnouncement(req);
+    if (!item) return next();
+    try {
+      const saved = await savePost(req, res, {
+        table: 'announcements', schema: announcementSchema, current: item,
+        columns: (d) => ({ ...announcementColumns(d), updated_at: new Date().toISOString().slice(0, 19).replace('T', ' ') }),
+        render: (status, error) => res.status(status).render('admin/announcement-edit', { title: `Edit: ${item.title}`, item, values: { ...item, ...req.body, pinned: req.body.pinned === '1' }, error }),
+      });
+      if (!saved) return undefined;
+      req.flash('success', 'The announcement has been saved.');
+      return back(res, '/announcements');
+    } catch (e) { return next(e); }
   });
 
   router.post('/announcements/:id/delete', (req, res) => {
-    db.prepare('DELETE FROM announcements WHERE id = ?').run(id(req));
-    req.flash('success', 'The announcement has been deleted.');
+    const item = findAnnouncement(req);
+    if (item) {
+      db.prepare('DELETE FROM announcements WHERE id = ?').run(item.id);
+      removeFiles(config.uploadsDir, [item.image_key]);
+      req.flash('success', 'The announcement has been deleted.');
+    }
     back(res, '/announcements');
   });
 
@@ -211,25 +279,58 @@ module.exports = function adminRoutes({ db, config }) {
   });
 
   // ---- Activities / events
-  router.get('/events', (req, res) => {
+  const findEvent = (req) => db.prepare('SELECT * FROM events WHERE id = ?').get(id(req));
+  const eventColumns = (d) => ({
+    title: d.title, description: d.description || null, location: d.location || null, kind: d.kind,
+    starts_at: d.starts_at, ends_at: d.ends_at || null, visibility: d.visibility,
+  });
+  const listEvents = (req, res, status = 200, error = null, values = null) => {
     const items = db.prepare('SELECT * FROM events ORDER BY starts_at DESC').all();
-    res.render('admin/events', { title: 'Activities', items });
+    res.status(status).render('admin/events', { title: 'Activities', items, error, values });
+  };
+
+  router.get('/events', (req, res) => listEvents(req, res));
+
+  router.post('/events', withImage(() => '/events'), async (req, res, next) => {
+    try {
+      const saved = await savePost(req, res, {
+        table: 'events', schema: eventSchema,
+        columns: (d) => ({ ...eventColumns(d), created_by: req.user.id }),
+        render: (status, error) => listEvents(req, res, status, error, req.body),
+      });
+      if (!saved) return undefined;
+      req.flash('success', 'The activity has been added to the schedule.');
+      return back(res, '/events');
+    } catch (e) { return next(e); }
   });
 
-  router.post('/events', (req, res) => {
-    const parsed = eventSchema.safeParse(req.body);
-    if (!parsed.success) return fail(req, res, '/events', parsed);
-    const d = parsed.data;
-    db.prepare(`INSERT INTO events (title, description, location, kind, starts_at, ends_at, visibility, created_by)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
-      .run(d.title, d.description || null, d.location || null, d.kind, d.starts_at, d.ends_at || null, d.visibility, req.user.id);
-    req.flash('success', 'The activity has been added to the schedule.');
-    return back(res, '/events');
+  router.get('/events/:id', (req, res, next) => {
+    const item = findEvent(req);
+    if (!item) return next();
+    return res.render('admin/event-edit', { title: `Edit: ${item.title}`, item, values: item, error: null });
+  });
+
+  router.post('/events/:id', withImage((req) => `/events/${id(req)}`), async (req, res, next) => {
+    const item = findEvent(req);
+    if (!item) return next();
+    try {
+      const saved = await savePost(req, res, {
+        table: 'events', schema: eventSchema, current: item, columns: eventColumns,
+        render: (status, error) => res.status(status).render('admin/event-edit', { title: `Edit: ${item.title}`, item, values: { ...item, ...req.body }, error }),
+      });
+      if (!saved) return undefined;
+      req.flash('success', 'The activity has been saved.');
+      return back(res, '/events');
+    } catch (e) { return next(e); }
   });
 
   router.post('/events/:id/delete', (req, res) => {
-    db.prepare('DELETE FROM events WHERE id = ?').run(id(req));
-    req.flash('success', 'The activity has been deleted.');
+    const item = findEvent(req);
+    if (item) {
+      db.prepare('DELETE FROM events WHERE id = ?').run(item.id);
+      removeFiles(config.uploadsDir, [item.image_key]);
+      req.flash('success', 'The activity has been deleted.');
+    }
     back(res, '/events');
   });
 

@@ -1,0 +1,18 @@
+<%# Locals: v (values), current (image key) %>
+<div class="field"><label for="title">Title</label><input id="title" name="title" type="text" maxlength="160" required value="<%= v.title || '' %>"></div>
+<div class="field">
+  <label for="body">Announcement</label>
+  <textarea id="body" name="body" rows="8" required><%= v.body || '' %></textarea>
+  <span class="hint">Leave a blank line between paragraphs.</span>
+</div>
+<%- include('_image-field', { current }) %>
+<div class="row">
+  <div class="field">
+    <label for="visibility">Who can see it</label>
+    <select id="visibility" name="visibility"><option value="members" <%= v.visibility !== 'public' ? 'selected' : '' %>>Members only</option><option value="public" <%= v.visibility === 'public' ? 'selected' : '' %>>Everyone (public)</option></select>
+  </div>
+  <div class="field">
+    <span class="label">Options</span>
+    <label class="check"><input type="checkbox" name="pinned" value="1" <%= v.pinned && v.pinned !== '0' ? 'checked' : '' %>> Pin to the top</label>
+  </div>
+</div>

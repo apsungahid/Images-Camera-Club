@@ -97,6 +97,35 @@ function processUpload(buffer, { uploadsDir, credit, watermark = true }) {
   });
 }
 
+// A picture for an announcement or activity (a poster, a venue, last year's group shot).
+// Resized to 1600px at most, metadata removed, no credit line; the original is not kept.
+const POST_MIN_LONG_EDGE = 600;
+function processPostImage(buffer, { uploadsDir }) {
+  return enqueue(async () => {
+    let meta;
+    try {
+      meta = await sharp(buffer, { limitInputPixels: 120e6 }).metadata();
+    } catch {
+      throw new ImageError('That file is not an image we can read. Please upload a JPEG, PNG or WebP file.');
+    }
+    if (!ACCEPTED.has(meta.format)) throw new ImageError('Please upload a JPEG, PNG or WebP picture.');
+    const rotated = (meta.orientation || 1) >= 5;
+    const w = rotated ? meta.height : meta.width;
+    const h = rotated ? meta.width : meta.height;
+    if (Math.max(w, h) < POST_MIN_LONG_EDGE) {
+      throw new ImageError(`The picture is too small (${w}×${h}). Please use one at least ${POST_MIN_LONG_EDGE}px on its longest side.`);
+    }
+    const dir = path.join(uploadsDir, 'posts');
+    fs.mkdirSync(dir, { recursive: true });
+    const key = `posts/${crypto.randomBytes(12).toString('hex')}.webp`;
+    await sharp(buffer, { limitInputPixels: 120e6 }).rotate()
+      .resize({ width: DISPLAY_MAX, height: DISPLAY_MAX, fit: 'inside', withoutEnlargement: true })
+      .webp({ quality: 82 })
+      .toFile(path.join(uploadsDir, key));
+    return key;
+  });
+}
+
 function removeFiles(uploadsDir, keys) {
   for (const key of keys) {
     if (!key || key.includes('..')) continue;
@@ -104,4 +133,4 @@ function removeFiles(uploadsDir, keys) {
   }
 }
 
-module.exports = { processUpload, removeFiles, ImageError, DISPLAY_MAX, THUMB_MAX, MIN_LONG_EDGE };
+module.exports = { processUpload, processPostImage, removeFiles, ImageError, DISPLAY_MAX, THUMB_MAX, MIN_LONG_EDGE };

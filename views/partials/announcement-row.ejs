@@ -1,0 +1,17 @@
+<%# One announcement as a row: picture (or the date) on the left, title and summary on the right. Locals: a %>
+<li class="post-row<%= a.image_key ? '' : ' no-image' %>">
+  <a class="post-media plain" href="/announcements/<%= a.id %>" tabindex="-1" aria-hidden="true">
+    <% if (a.image_key) { %><img src="/media/<%= a.image_key %>" alt="" loading="lazy"><% } %>
+    <span class="post-date"><span class="m"><%= fmt.postedMonth(a.published_at) %></span><span class="d"><%= fmt.postedDate(a.published_at) %></span></span>
+  </a>
+  <div class="post-body">
+    <div class="post-tags">
+      <span class="post-when"><%= fmt.postedOn(a.published_at) %></span>
+      <% if (a.pinned) { %><span class="tag">Pinned</span><% } %>
+      <% if (a.visibility === 'members') { %><span class="tag tag-members">Members</span><% } %>
+    </div>
+    <h3><a href="/announcements/<%= a.id %>"><%= a.title %></a></h3>
+    <p class="post-text muted"><%= a.body.length > 260 ? a.body.slice(0, 260).trim() + '…' : a.body %></p>
+    <a class="post-more" href="/announcements/<%= a.id %>">Read more <span aria-hidden="true">&rarr;</span></a>
+  </div>
+</li>

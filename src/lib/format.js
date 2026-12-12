@@ -31,6 +31,7 @@ const timeFmt = fmt({ hour: 'numeric', minute: '2-digit' });
 const monthFmt = fmt({ month: 'short' });
 const dateNumFmt = fmt({ day: 'numeric' });
 const longDateFmt = fmt({ day: 'numeric', month: 'long', year: 'numeric' });
+const monthYearFmt = fmt({ month: 'long', year: 'numeric' });
 
 module.exports = {
   escapeHtml,
@@ -41,4 +42,7 @@ module.exports = {
   eventMonth: (local) => monthFmt.format(localToDate(local)),
   eventDate: (local) => dateNumFmt.format(localToDate(local)),
   postedOn: (utc) => longDateFmt.format(utcToDate(utc)),
+  monthYear: (local) => monthYearFmt.format(localToDate(local)),
+  postedMonth: (utc) => monthFmt.format(utcToDate(utc)),
+  postedDate: (utc) => dateNumFmt.format(utcToDate(utc)),
 };
