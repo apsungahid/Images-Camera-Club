@@ -145,3 +145,9 @@ test('file uploads without the form token are refused', async () => {
   const r = await member.upload('/account/photos', { title: 'x', main_category_id: cat.Street.id, public_ack: '1' }, { buffer: await cameraJpeg() });
   assert.equal(r.status, 403);
 });
+
+test('stylesheet and script addresses change when the files change, so caches never serve old copies', async () => {
+  const page = await t.client().get('/about');
+  assert.match(page.text, /href="\/css\/site\.css\?v=[0-9a-f]{10}"/);
+  assert.match(page.text, /src="\/js\/site\.js\?v=[0-9a-f]{10}"/);
+});

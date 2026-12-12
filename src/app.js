@@ -68,6 +68,18 @@ function createApp({ db, config }) {
 
   const store = new SqliteStore(db);
   app.locals.sessionStore = store;
+  // Stylesheet and script addresses carry a fingerprint of their contents (e.g. /css/site.css?v=3f2a9c1b),
+  // so browsers and Cloudflare, which keep these files for days, fetch a new copy as soon as one changes.
+  const publicDir = path.join(__dirname, '..', 'public');
+  const fingerprints = new Map();
+  app.locals.asset = (url) => {
+    if (!fingerprints.has(url) || !production) {
+      let v = '';
+      try { v = require('crypto').createHash('sha1').update(require('fs').readFileSync(path.join(publicDir, url))).digest('hex').slice(0, 10); } catch { /* missing file: plain address */ }
+      fingerprints.set(url, v ? `${url}?v=${v}` : url);
+    }
+    return fingerprints.get(url);
+  };
   app.locals.phoneCountries = require('./lib/phone').COUNTRIES;
   app.locals.placeLabel = require('./lib/places').placeLabel;
   app.use(session({
