@@ -45,7 +45,8 @@ See [docs/SERVER.md](docs/SERVER.md). Served from `/srv/photoclub`, port `3001`,
 - **`/deploy`** in this project means: run the tests; if they pass, commit and push this
   repository's work branch to **this repository's** `main`. GitHub Actions then deploys the club
   website only. Before pushing, check `git remote get-url origin` is `apsungahid/Images-Camera-Club`; if it is
-  anything else, stop and say so.
+  anything else, stop and say so. The steps are in `.claude/skills/deploy/SKILL.md`, which also
+  follows the GitHub deploy and checks the live site serves the new version.
 - Only `/deploy` pushes to `main`. Other pushes go to the work branch.
 - Never commit `.env`, databases, uploaded photos or other local data.
 - The look must be professional: photography first, generous whitespace, restrained typography,
